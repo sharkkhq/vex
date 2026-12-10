@@ -1,17 +1,17 @@
-// user/gvec/vector.asm — Authoritative GVEC v1 Vector Graphics Engine & GVP2 Icon Pack Reader
+// user/vex/vector.asm — Authoritative VEX v1 Vector Graphics Engine & VPK2 Icon Pack Reader
 // Dependencies: std/gfx/blit.asm, std/gfx/png.asm, std/compress/deflate.asm, std/enc/codec.asm,
 //               user/lib/gfx/math.asm, user/lib/gfx/color.asm, user/lib/gfx/blur_shadow.asm,
-//               user/gvec/vector_rast.asm, user/gvec/vector_parse.asm
+//               user/vex/vector_rast.asm, user/vex/vector_parse.asm
 // Pure dual-arch (`sysv_x64` + `aapcs64`), 100% PIC, pure integer (`--no-simd`), 0 bytes emitted on import.
-// Conforms to docs/spec/13-gvec-vector-format.md.
+// Conforms to docs/spec/13-vex-vector-format.md.
 // Regions: rodata, text
 
 import "std/gfx/blit.asm" as blit
 import "std/compress/deflate.asm" as deflate
 import "user/lib/gfx/math.asm" as math
 import "user/lib/gfx/color.asm" as color
-import "user/gvec/vector_rast.asm" as rast
-import "user/gvec/vector_parse.asm" as parse
+import "user/vex/vector_rast.asm" as rast
+import "user/vex/vector_parse.asm" as parse
 
 // ============================================================================
 // Public Constants & Error Codes
@@ -254,7 +254,7 @@ emit rast.text
 emit parse.text
 
 // pack_find(pack_ptr, pack_len, name_ptr, name_len, out_entry) -> err: u64
-// Exact O(log N) binary search over GVP2 archive matching tools/mkicons.py byte-for-byte.
+// Exact O(log N) binary search over VPK2 archive matching user/vex/pack/vpk2.hydro byte-for-byte.
 pack_find:
     do
         let pk_in @ abi.arg0, pklen_in @ abi.arg1, nm_in @ abi.arg2, nmlen_in @ abi.arg3, out_in @ abi.arg4
@@ -292,11 +292,11 @@ pack_find:
             mem64[stack + frame.nmlen] = nmlen_in
             mem64[stack + frame.out_e] = out_in
 
-            // Validate GVP2 header magic ("GVP2" = 0x32505647 LE) & version == 1
+            // Validate VPK2 header magic ("VPK2" = 0x324B5056 LE) & version == 1
             a0 := pk_in
             a1 = 0
             invoke math.read_le32_u
-            movi @t0, 0x32505647
+            movi @t0, 0x324B5056
             if r0:32 ~= t0:32 then
                 r0 = ERR_SYNTAX
                 goto .done
@@ -1240,7 +1240,7 @@ render_at:
             end
             mem64[ctx + rast.RenderCtx.edges_ptr] = r0
 
-            // Execute full GVEC v1 document into staging surface!
+            // Execute full VEX v1 document into staging surface!
             a0 := ctx
             a1 = mem64[stack + frame.blks]
             invoke parse.parse_document

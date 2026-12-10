@@ -1,4 +1,4 @@
-// user/gvec/vector_rast.asm — GVEC v1 Geometry, Stroke Expansion & Analytic Linear-Light Rasterizer
+// user/vex/vector_rast.asm — VEX v1 Geometry, Stroke Expansion & Analytic Linear-Light Rasterizer
 // Dependencies: std/gfx/blit.asm, user/lib/gfx/math.asm, user/lib/gfx/color.asm, user/lib/gfx/blur_shadow.asm
 // Pure dual-arch (`sysv_x64` + `aapcs64`), 100% PIC, pure integer (`--no-simd`), 0 bytes emitted on import.
 // Regions: rodata, text
@@ -1895,7 +1895,7 @@ blend_pixel_mode:
     end
 
 // lerp_srgb_premul(c0_argb: u32, c1_argb: u32, t_u16: u32) -> out_argb: u32
-// Premultiplied encoded sRGB interpolation (for GVEC `space srgb` gradients, Spec 13 §7).
+// Premultiplied encoded sRGB interpolation (for VEX `space srgb` gradients, Spec 13 §7).
 lerp_srgb_premul:
     do
         let c0_in @ abi.arg0, c1_in @ abi.arg1, t_in @ abi.arg2

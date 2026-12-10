@@ -1,12 +1,12 @@
-// user/gvec/tests/gvp2_test_core.hydro — Native Host Verification Suite for GVP2 Compiler & Verifier
+// user/vex/tests/vpk2_test_core.hydro — Native Host Verification Suite for VPK2 Compiler & Verifier
 // Tests real 976-icon + 307-alias packing, bit-for-bit core_icons parity, exhaustive pack_find,
 // animated cursor inspection, and negative corruption/validation rejection.
-// Compiled by: hydro compile -t portable -I . user/gvec/tests/gvp2_test_core.hydro -o user/gvec/tests/gvp2_test_core.asm
+// Compiled by: hydro compile -t portable -I . user/vex/tests/vpk2_test_core.hydro -o user/vex/tests/vpk2_test_core.asm
 
 import "std/hash/crc32c.asm" as crc32c
-import "user/gvec/vector.asm" as vec
-import "user/gvec/pack/gvp2.hydro" as gvp2
-import "user/gvec/cli/host_io.asm" as io
+import "user/vex/vector.asm" as vec
+import "user/vex/pack/vpk2.hydro" as vpk2
+import "user/vex/cli/host_io.asm" as io
 
 export struct TestBuffers
     in_buf:      *u8
@@ -23,7 +23,7 @@ end
 const assert(sizeof(TestBuffers) == 80)
 
 struct LoadCtx
-    items:      *gvp2.IconInput
+    items:      *vpk2.IconInput
     item_count: u32
     max_items:  u32
     pool:       *u8
@@ -98,18 +98,18 @@ region text
         p[3] = ((v >> 24) & 0xFF) as u8
     end
 
-    function ends_with_gvec(name: *const u8, len: u64): bool
-        if len <= 5 then return false end
-        return name[len - 5] == 46 and name[len - 4] == 103 and name[len - 3] == 118 and name[len - 2] == 101 and name[len - 1] == 99
+    function ends_with_vex(name: *const u8, len: u64): bool
+        if len <= 4 then return false end
+        return name[len - 4] == 46 and name[len - 3] == 118 and name[len - 2] == 101 and name[len - 1] == 120
     end
 
     function join_path(dst: *u8, cap: u64, a: *const u8, b: *const u8): bool
         local alen: u64 = cstr_len(a)
         local blen: u64 = cstr_len(b)
         if alen + 1 + blen + 1 > cap then return false end
-        gvp2.copy_bytes(dst, a, alen)
+        vpk2.copy_bytes(dst, a, alen)
         dst[alen] = 47
-        gvp2.copy_bytes(&dst[alen + 1], b, blen)
+        vpk2.copy_bytes(&dst[alen + 1], b, blen)
         dst[alen + 1 + blen] = 0
         return true
     end
@@ -129,14 +129,14 @@ region text
             local flen: u64 = cstr_len(fname)
             pos += flen + 1
 
-            if ends_with_gvec(fname, flen) then
+            if ends_with_vex(fname, flen) then
                 if lctx.item_count >= lctx.max_items then return false end
                 if not join_path(&full_path[0], 768, &folder[0], fname) then return false end
 
-                local stem_len: u64 = flen - 5
+                local stem_len: u64 = flen - 4
                 if lctx.pool_pos + stem_len + 1 > lctx.pool_cap then return false end
                 local name_dst: *u8 = &lctx.pool[lctx.pool_pos]
-                gvp2.copy_bytes(name_dst, fname, stem_len)
+                vpk2.copy_bytes(name_dst, fname, stem_len)
                 name_dst[stem_len] = 0
                 lctx.pool_pos = (lctx.pool_pos + stem_len + 8) & (~(7 as u64))
 
@@ -183,7 +183,7 @@ region text
         local strings_off: u64 = rd_u32(&pack[12]) as u64
         local i: u32 = 0
         while i < count do
-            local ep: *const u8 = &pack[gvp2.GVP2_HEADER_SIZE + (i as u64) * gvp2.GVP2_ENTRY_SIZE]
+            local ep: *const u8 = &pack[vpk2.VPK2_HEADER_SIZE + (i as u64) * vpk2.VPK2_ENTRY_SIZE]
             local name_off: u64 = rd_u32(&ep[0]) as u64
             local name_len: u64 = rd_u16(&ep[4]) as u64
             local kind: u8 = ep[6]
@@ -214,7 +214,7 @@ region text
             scratch_len = scratch_cap,
             ..0,
         }
-        if pe.kind == gvp2.KIND_DEFLATE_GVEC then
+        if pe.kind == vpk2.KIND_DEFLATE_VEX then
             rspec.flags = vec.RENDER_DEFLATE as u32
         end
         local info: vec.DocumentInfo
@@ -227,12 +227,12 @@ region text
     end
 
     export function run_all_tests(bufs: *TestBuffers): u64
-        out_cstr(1, "[gvp2_host_test] Running GVP2 native compiler, verifier & pack_find suite...\n")
+        out_cstr(1, "[vpk2_host_test] Running VPK2 native compiler, verifier & pack_find suite...\n")
         local passed: u64 = 0
         local failed: u64 = 0
 
         local max_items: u32 = 4096
-        local items_bytes: u64 = (max_items as u64) * (sizeof(gvp2.IconInput) as u64)
+        local items_bytes: u64 = (max_items as u64) * (sizeof(vpk2.IconInput) as u64)
         local names_off: u64 = items_bytes
         local names_cap: u64 = 1048576
         local aliases_off: u64 = names_off + names_cap
@@ -240,7 +240,7 @@ region text
         local ref_off: u64 = aliases_off + aliases_cap
         local ref_cap: u64 = bufs.in_cap - ref_off
 
-        local items: *gvp2.IconInput = bufs.in_buf as *gvp2.IconInput
+        local items: *vpk2.IconInput = bufs.in_buf as *vpk2.IconInput
         local names_tmp: *u8 = &bufs.in_buf[names_off]
         local aliases_buf: *u8 = &bufs.in_buf[aliases_off]
         local ref_buf: *u8 = &bufs.in_buf[ref_off]
@@ -256,25 +256,25 @@ region text
             names_tmp = names_tmp,
             names_cap = names_cap,
         }
-        local ok_sym: bool = load_folder("assets/rayquaza/icons/src", "symbolic", gvp2.FLAG_SYMBOLIC, &lctx)
-        local ok_col: bool = load_folder("assets/rayquaza/icons/src", "color", gvp2.FLAG_COLOR, &lctx)
-        local al_len: i64 = io.read_entire_file("assets/rayquaza/icons/aliases.toml", aliases_buf, aliases_cap)
+        local ok_sym: bool = load_folder("assets/emerald/icons/src", "symbolic", vpk2.FLAG_SYMBOLIC, &lctx)
+        local ok_col: bool = load_folder("assets/emerald/icons/src", "color", vpk2.FLAG_COLOR, &lctx)
+        local al_len: i64 = io.read_entire_file("assets/emerald/icons/aliases.toml", aliases_buf, aliases_cap)
         if ok_sym and ok_col and lctx.item_count == 976 and al_len > 0 then
-            report_pass("load 976 real .gvec icons + aliases.toml", &passed)
+            report_pass("load 976 real .vex icons + aliases.toml", &passed)
         else
-            report_fail("load 976 real .gvec icons + aliases.toml", "unexpected icon count", lctx.item_count as u64, &failed)
+            report_fail("load 976 real .vex icons + aliases.toml", "unexpected icon count", lctx.item_count as u64, &failed)
             return 1
         end
 
-        // ---- 2. Pack core_icons.gvp (108 icons, uncompressed) into /tmp/opencode/test_core_icons.gvp ----
-        local core_slices: [108]gvp2.NameSlice
-        local ncore: u32 = gvp2.fill_core_icon_names(&core_slices[0], gvp2.CORE_ICON_COUNT)
+        // ---- 2. Pack core_icons.vpk (108 icons, uncompressed) into /tmp/opencode/test_core_icons.vpk ----
+        local core_slices: [108]vpk2.NameSlice
+        local ncore: u32 = vpk2.fill_core_icon_names(&core_slices[0], vpk2.CORE_ICON_COUNT)
         local core_len: u64 = 0
-        local core_stats: gvp2.Gvp2Stats
-        local cparams: gvp2.PackParams = {
+        local core_stats: vpk2.Vpk2Stats
+        local cparams: vpk2.PackParams = {
             items = items,
             item_count = lctx.item_count,
-            compress_threshold = gvp2.COMPRESS_NONE,
+            compress_threshold = vpk2.COMPRESS_NONE,
             aliases_toml = aliases_buf,
             aliases_len = al_len as u64,
             only_names = &core_slices[0],
@@ -287,32 +287,32 @@ region text
             out_stats = &core_stats,
             ..0,
         }
-        local cerr: u64 = gvp2.pack_gvp2(&cparams)
-        if cerr == gvp2.OK and core_stats.entry_count == 108 and core_stats.unique_payloads == 103 and core_stats.compressed_count == 0 then
-            if io.write_entire_file_atomic("/tmp/opencode/test_core_icons.gvp", bufs.out2_buf, core_len) == 0 then
+        local cerr: u64 = vpk2.pack_vpk2(&cparams)
+        if cerr == vpk2.OK and core_stats.entry_count == 108 and core_stats.unique_payloads == 103 and core_stats.compressed_count == 0 then
+            if io.write_entire_file_atomic("/tmp/opencode/test_core_icons.vpk", bufs.out2_buf, core_len) == 0 then
                 report_pass("pack core_icons (108 entries, 103 unique, uncompressed)", &passed)
             else
                 report_fail("pack core_icons", "write_entire_file_atomic failed", 1, &failed)
             end
         else
-            report_fail("pack core_icons", "pack_gvp2 mismatch", cerr, &failed)
+            report_fail("pack core_icons", "pack_vpk2 mismatch", cerr, &failed)
         end
 
-        // ---- 3. Bit-for-bit parity with assets/rayquaza/icons/core_icons.gvp ----
-        local ref_core_len: i64 = io.read_entire_file("assets/rayquaza/icons/core_icons.gvp", ref_buf, ref_cap)
-        if ref_core_len > 0 and (ref_core_len as u64) == core_len and gvp2.bytes_eq(ref_buf, ref_core_len as u64, bufs.out2_buf, core_len) then
-            report_pass("core_icons bit-for-bit identical to assets/rayquaza/icons/core_icons.gvp", &passed)
+        // ---- 3. Bit-for-bit parity with assets/emerald/icons/core_icons.vpk ----
+        local ref_core_len: i64 = io.read_entire_file("assets/emerald/icons/core_icons.vpk", ref_buf, ref_cap)
+        if ref_core_len > 0 and (ref_core_len as u64) == core_len and vpk2.bytes_eq(ref_buf, ref_core_len as u64, bufs.out2_buf, core_len) then
+            report_pass("core_icons bit-for-bit identical to assets/emerald/icons/core_icons.vpk", &passed)
         else
             report_fail("core_icons bit-for-bit parity", "differs from reference", core_len, &failed)
         end
 
-        // ---- 4. Pack full icons.gvp (1,283 entries, deflate > 256 B) into /tmp/opencode/test_icons.gvp ----
+        // ---- 4. Pack full icons.vpk (1,283 entries, deflate > 256 B) into /tmp/opencode/test_icons.vpk ----
         local full_len: u64 = 0
-        local full_stats: gvp2.Gvp2Stats
-        local fparams: gvp2.PackParams = {
+        local full_stats: vpk2.Vpk2Stats
+        local fparams: vpk2.PackParams = {
             items = items,
             item_count = lctx.item_count,
-            compress_threshold = gvp2.DEFAULT_COMPRESS_THRESHOLD,
+            compress_threshold = vpk2.DEFAULT_COMPRESS_THRESHOLD,
             aliases_toml = aliases_buf,
             aliases_len = al_len as u64,
             only_names = nil,
@@ -325,31 +325,31 @@ region text
             out_stats = &full_stats,
             ..0,
         }
-        local ferr: u64 = gvp2.pack_gvp2(&fparams)
-        if ferr == gvp2.OK and full_stats.entry_count == 1283 and full_stats.unique_payloads == 968 and full_stats.alias_count == 307 and full_stats.dedup_hits == 315 then
-            if io.write_entire_file_atomic("/tmp/opencode/test_icons.gvp", bufs.out_buf, full_len) == 0 then
+        local ferr: u64 = vpk2.pack_vpk2(&fparams)
+        if ferr == vpk2.OK and full_stats.entry_count == 1283 and full_stats.unique_payloads == 968 and full_stats.alias_count == 307 and full_stats.dedup_hits == 315 then
+            if io.write_entire_file_atomic("/tmp/opencode/test_icons.vpk", bufs.out_buf, full_len) == 0 then
                 report_pass("pack full icons (1283 entries, 968 unique, 307 aliases, deflate)", &passed)
             else
                 report_fail("pack full icons", "write_entire_file_atomic failed", 1, &failed)
             end
         else
-            report_fail("pack full icons", "pack_gvp2 mismatch", ferr, &failed)
+            report_fail("pack full icons", "pack_vpk2 mismatch", ferr, &failed)
         end
 
-        // ---- 5. Read back from disk & verify_gvp2 on generated packs + existing assets/icons.gvp ----
-        local rb_len: i64 = io.read_entire_file("/tmp/opencode/test_icons.gvp", ref_buf, ref_cap)
-        local vstats: gvp2.Gvp2Stats
-        if rb_len > 0 and gvp2.verify_gvp2(ref_buf, rb_len as u64, bufs.scratch_buf, bufs.scratch_cap, &vstats) == gvp2.OK and vstats.entry_count == 1283 and vstats.crc32c == full_stats.crc32c then
-            report_pass("disk round-trip verify_gvp2 on /tmp/opencode/test_icons.gvp", &passed)
+        // ---- 5. Read back from disk & verify_vpk2 on generated packs + existing assets/icons.vpk ----
+        local rb_len: i64 = io.read_entire_file("/tmp/opencode/test_icons.vpk", ref_buf, ref_cap)
+        local vstats: vpk2.Vpk2Stats
+        if rb_len > 0 and vpk2.verify_vpk2(ref_buf, rb_len as u64, bufs.scratch_buf, bufs.scratch_cap, &vstats) == vpk2.OK and vstats.entry_count == 1283 and vstats.crc32c == full_stats.crc32c then
+            report_pass("disk round-trip verify_vpk2 on /tmp/opencode/test_icons.vpk", &passed)
         else
-            report_fail("disk round-trip verify_gvp2", "failed", vstats.entry_count as u64, &failed)
+            report_fail("disk round-trip verify_vpk2", "failed", vstats.entry_count as u64, &failed)
         end
 
-        local ref_full_len: i64 = io.read_entire_file("assets/rayquaza/icons/icons.gvp", ref_buf, ref_cap)
-        if ref_full_len > 0 and gvp2.verify_gvp2(ref_buf, ref_full_len as u64, bufs.scratch_buf, bufs.scratch_cap, &vstats) == gvp2.OK and vstats.entry_count == 1283 and vstats.unique_payloads == 968 then
-            report_pass("verify_gvp2 on existing assets/rayquaza/icons/icons.gvp", &passed)
+        local ref_full_len: i64 = io.read_entire_file("assets/emerald/icons/icons.vpk", ref_buf, ref_cap)
+        if ref_full_len > 0 and vpk2.verify_vpk2(ref_buf, ref_full_len as u64, bufs.scratch_buf, bufs.scratch_cap, &vstats) == vpk2.OK and vstats.entry_count == 1283 and vstats.unique_payloads == 968 then
+            report_pass("verify_vpk2 on existing assets/emerald/icons/icons.vpk", &passed)
         else
-            report_fail("verify_gvp2 on existing icons.gvp", "failed", vstats.entry_count as u64, &failed)
+            report_fail("verify_vpk2 on existing icons.vpk", "failed", vstats.entry_count as u64, &failed)
         end
 
         // ---- 6. Exhaustive vector.pack_find across ALL 1,283 + 108 entries + animated cursors ----
@@ -373,53 +373,53 @@ region text
             report_fail("cursor lookup/inspect", "failed", cur1 + cur2 + cur3 + cur4, &failed)
         end
 
-        // ---- 7. Negative tests: verify_gvp2 MUST reject corrupted CRC, unsorted names, invalid GVEC, bad deflate ----
+        // ---- 7. Negative tests: verify_vpk2 MUST reject corrupted CRC, unsorted names, invalid VEX, bad deflate ----
 
         // 7a. Corrupted CRC32C
-        gvp2.copy_bytes(ref_buf, bufs.out2_buf, core_len)
+        vpk2.copy_bytes(ref_buf, bufs.out2_buf, core_len)
         ref_buf[core_len - 1] = ref_buf[core_len - 1] ^ 0xFF
-        local e_crc: u64 = gvp2.verify_gvp2(ref_buf, core_len, bufs.scratch_buf, bufs.scratch_cap, &vstats)
-        if e_crc == gvp2.ERR_BAD_CRC then
+        local e_crc: u64 = vpk2.verify_vpk2(ref_buf, core_len, bufs.scratch_buf, bufs.scratch_cap, &vstats)
+        if e_crc == vpk2.ERR_BAD_CRC then
             report_pass("reject corrupted CRC32C (ERR_BAD_CRC)", &passed)
         else
             report_fail("reject corrupted CRC32C", "expected ERR_BAD_CRC", e_crc, &failed)
         end
 
         // 7b. Unsorted names (swap entry 0 & entry 1, recompute valid CRC32C)
-        gvp2.copy_bytes(ref_buf, bufs.out2_buf, core_len)
+        vpk2.copy_bytes(ref_buf, bufs.out2_buf, core_len)
         local tmp_ent: [24]u8
-        gvp2.copy_bytes(&tmp_ent[0], &ref_buf[32], 24)
-        gvp2.copy_bytes(&ref_buf[32], &ref_buf[56], 24)
-        gvp2.copy_bytes(&ref_buf[56], &tmp_ent[0], 24)
-        wr_u32(&ref_buf[28], gvp2.compute_gvp2_crc32c(ref_buf, core_len))
-        local e_unsort: u64 = gvp2.verify_gvp2(ref_buf, core_len, bufs.scratch_buf, bufs.scratch_cap, &vstats)
-        if e_unsort == gvp2.ERR_UNSORTED then
+        vpk2.copy_bytes(&tmp_ent[0], &ref_buf[32], 24)
+        vpk2.copy_bytes(&ref_buf[32], &ref_buf[56], 24)
+        vpk2.copy_bytes(&ref_buf[56], &tmp_ent[0], 24)
+        wr_u32(&ref_buf[28], vpk2.compute_vpk2_crc32c(ref_buf, core_len))
+        local e_unsort: u64 = vpk2.verify_vpk2(ref_buf, core_len, bufs.scratch_buf, bufs.scratch_cap, &vstats)
+        if e_unsort == vpk2.ERR_UNSORTED then
             report_pass("reject unsorted entry table with valid CRC (ERR_UNSORTED)", &passed)
         else
             report_fail("reject unsorted entry table", "expected ERR_UNSORTED", e_unsort, &failed)
         end
 
-        // 7c. Invalid raw GVEC payload (corrupt payload bytes of entry 0, recompute valid CRC32C)
-        gvp2.copy_bytes(ref_buf, bufs.out2_buf, core_len)
+        // 7c. Invalid raw VEX payload (corrupt payload bytes of entry 0, recompute valid CRC32C)
+        vpk2.copy_bytes(ref_buf, bufs.out2_buf, core_len)
         local pay_off_base: u64 = rd_u32(&ref_buf[20]) as u64
         local e0_poff: u64 = rd_u32(&ref_buf[32 + 8]) as u64
-        ref_buf[pay_off_base + e0_poff] = 88 // 'X' corrupts "gvec 1" header
-        wr_u32(&ref_buf[28], gvp2.compute_gvp2_crc32c(ref_buf, core_len))
-        local e_gvec: u64 = gvp2.verify_gvp2(ref_buf, core_len, bufs.scratch_buf, bufs.scratch_cap, &vstats)
-        if e_gvec == gvp2.ERR_BAD_GVEC and vstats.diag_line >= 1 then
-            report_pass("reject invalid raw GVEC payload with valid CRC (ERR_BAD_GVEC)", &passed)
+        ref_buf[pay_off_base + e0_poff] = 88 // 'X' corrupts "vex 1" header
+        wr_u32(&ref_buf[28], vpk2.compute_vpk2_crc32c(ref_buf, core_len))
+        local e_vex: u64 = vpk2.verify_vpk2(ref_buf, core_len, bufs.scratch_buf, bufs.scratch_cap, &vstats)
+        if e_vex == vpk2.ERR_BAD_VEX and vstats.diag_line >= 1 then
+            report_pass("reject invalid raw VEX payload with valid CRC (ERR_BAD_VEX)", &passed)
         else
-            report_fail("reject invalid raw GVEC payload", "expected ERR_BAD_GVEC", e_gvec, &failed)
+            report_fail("reject invalid raw VEX payload", "expected ERR_BAD_VEX", e_vex, &failed)
         end
 
         // 7d. Corrupt deflate stream (find first kind=3 entry in full pack, flip bytes, recompute CRC32C)
-        gvp2.copy_bytes(ref_buf, bufs.out_buf, full_len)
+        vpk2.copy_bytes(ref_buf, bufs.out_buf, full_len)
         local f_pay_base: u64 = rd_u32(&ref_buf[20]) as u64
         local found_k3: bool = false
         local fi: u32 = 0
         while fi < 1283 do
-            local ep: *const u8 = &ref_buf[gvp2.GVP2_HEADER_SIZE + (fi as u64) * gvp2.GVP2_ENTRY_SIZE]
-            if ep[6] == gvp2.KIND_DEFLATE_GVEC then
+            local ep: *const u8 = &ref_buf[vpk2.VPK2_HEADER_SIZE + (fi as u64) * vpk2.VPK2_ENTRY_SIZE]
+            if ep[6] == vpk2.KIND_DEFLATE_VEX then
                 local po: u64 = rd_u32(&ep[8]) as u64
                 ref_buf[f_pay_base + po] = ref_buf[f_pay_base + po] ^ 0xFF
                 ref_buf[f_pay_base + po + 1] = ref_buf[f_pay_base + po + 1] ^ 0xFF
@@ -428,33 +428,33 @@ region text
             end
             fi += 1
         end
-        wr_u32(&ref_buf[28], gvp2.compute_gvp2_crc32c(ref_buf, full_len))
-        local e_def: u64 = gvp2.verify_gvp2(ref_buf, full_len, bufs.scratch_buf, bufs.scratch_cap, &vstats)
-        if found_k3 and (e_def == gvp2.ERR_BAD_DEFLATE or e_def == gvp2.ERR_BAD_GVEC) then
+        wr_u32(&ref_buf[28], vpk2.compute_vpk2_crc32c(ref_buf, full_len))
+        local e_def: u64 = vpk2.verify_vpk2(ref_buf, full_len, bufs.scratch_buf, bufs.scratch_cap, &vstats)
+        if found_k3 and (e_def == vpk2.ERR_BAD_DEFLATE or e_def == vpk2.ERR_BAD_VEX) then
             report_pass("reject corrupted deflate payload with valid CRC", &passed)
         else
-            report_fail("reject corrupted deflate payload", "expected ERR_BAD_DEFLATE/GVEC", e_def, &failed)
+            report_fail("reject corrupted deflate payload", "expected ERR_BAD_DEFLATE/VEX", e_def, &failed)
         end
 
-        // ---- 8. Negative pack_gvp2 tests (unknown alias, duplicate name, alias cycle, bad GVEC) ----
-        local good_gvec: *const u8 = "gvec 1\ncanvas 16 16\nfill #FFFFFF\nrect 0 0 16 16\n"
-        local bad_gvec: *const u8 = "gvec 1\ncanvas 16 16\nnot_a_real_command 1 2 3\n"
-        local small_items: [2]gvp2.IconInput
+        // ---- 8. Negative pack_vpk2 tests (unknown alias, duplicate name, alias cycle, bad VEX) ----
+        local good_vex: *const u8 = "vex 1\ncanvas 16 16\nfill #FFFFFF\nrect 0 0 16 16\n"
+        local bad_vex: *const u8 = "vex 1\ncanvas 16 16\nnot_a_real_command 1 2 3\n"
+        local small_items: [2]vpk2.IconInput
         small_items[0].name_ptr = "icon-a"
         small_items[0].name_len = 6
-        small_items[0].flags = gvp2.FLAG_SYMBOLIC
-        small_items[0].data_ptr = good_gvec
-        small_items[0].data_len = cstr_len(good_gvec) as u32
+        small_items[0].flags = vpk2.FLAG_SYMBOLIC
+        small_items[0].data_ptr = good_vex
+        small_items[0].data_len = cstr_len(good_vex) as u32
 
         local dummy_len: u64 = 0
-        local dummy_st: gvp2.Gvp2Stats
+        local dummy_st: vpk2.Vpk2Stats
 
         // 8a. Unknown alias target
         local bad_al: *const u8 = "[symbolic]\n\"alias-x\" = \"missing-target\"\n"
-        local np1: gvp2.PackParams = {
+        local np1: vpk2.PackParams = {
             items = &small_items[0],
             item_count = 1,
-            compress_threshold = gvp2.COMPRESS_NONE,
+            compress_threshold = vpk2.COMPRESS_NONE,
             aliases_toml = bad_al,
             aliases_len = cstr_len(bad_al),
             out_buf = ref_buf,
@@ -465,64 +465,64 @@ region text
             out_stats = &dummy_st,
             ..0,
         }
-        local e_al: u64 = gvp2.pack_gvp2(&np1)
-        if e_al == gvp2.ERR_BAD_ALIAS then
-            report_pass("pack_gvp2 rejects unknown alias target (ERR_BAD_ALIAS)", &passed)
+        local e_al: u64 = vpk2.pack_vpk2(&np1)
+        if e_al == vpk2.ERR_BAD_ALIAS then
+            report_pass("pack_vpk2 rejects unknown alias target (ERR_BAD_ALIAS)", &passed)
         else
-            report_fail("pack_gvp2 unknown alias", "expected ERR_BAD_ALIAS", e_al, &failed)
+            report_fail("pack_vpk2 unknown alias", "expected ERR_BAD_ALIAS", e_al, &failed)
         end
 
         // 8b. Alias cycle
         local cyc_al: *const u8 = "[symbolic]\n\"cyc-a\" = \"cyc-b\"\n\"cyc-b\" = \"cyc-a\"\n"
         np1.aliases_toml = cyc_al
         np1.aliases_len = cstr_len(cyc_al)
-        local e_cyc: u64 = gvp2.pack_gvp2(&np1)
-        if e_cyc == gvp2.ERR_ALIAS_CYCLE then
-            report_pass("pack_gvp2 rejects alias cycle (ERR_ALIAS_CYCLE)", &passed)
+        local e_cyc: u64 = vpk2.pack_vpk2(&np1)
+        if e_cyc == vpk2.ERR_ALIAS_CYCLE then
+            report_pass("pack_vpk2 rejects alias cycle (ERR_ALIAS_CYCLE)", &passed)
         else
-            report_fail("pack_gvp2 alias cycle", "expected ERR_ALIAS_CYCLE", e_cyc, &failed)
+            report_fail("pack_vpk2 alias cycle", "expected ERR_ALIAS_CYCLE", e_cyc, &failed)
         end
 
         // 8c. Duplicate canonical name
         small_items[1].name_ptr = "icon-a"
         small_items[1].name_len = 6
-        small_items[1].flags = gvp2.FLAG_SYMBOLIC
-        small_items[1].data_ptr = good_gvec
-        small_items[1].data_len = cstr_len(good_gvec) as u32
+        small_items[1].flags = vpk2.FLAG_SYMBOLIC
+        small_items[1].data_ptr = good_vex
+        small_items[1].data_len = cstr_len(good_vex) as u32
         np1.item_count = 2
         np1.aliases_toml = nil
         np1.aliases_len = 0
-        local e_dup: u64 = gvp2.pack_gvp2(&np1)
-        if e_dup == gvp2.ERR_DUPLICATE_NAME then
-            report_pass("pack_gvp2 rejects duplicate canonical icon name (ERR_DUPLICATE_NAME)", &passed)
+        local e_dup: u64 = vpk2.pack_vpk2(&np1)
+        if e_dup == vpk2.ERR_DUPLICATE_NAME then
+            report_pass("pack_vpk2 rejects duplicate canonical icon name (ERR_DUPLICATE_NAME)", &passed)
         else
-            report_fail("pack_gvp2 duplicate name", "expected ERR_DUPLICATE_NAME", e_dup, &failed)
+            report_fail("pack_vpk2 duplicate name", "expected ERR_DUPLICATE_NAME", e_dup, &failed)
         end
 
-        // 8d. Invalid GVEC source
-        small_items[0].data_ptr = bad_gvec
-        small_items[0].data_len = cstr_len(bad_gvec) as u32
+        // 8d. Invalid VEX source
+        small_items[0].data_ptr = bad_vex
+        small_items[0].data_len = cstr_len(bad_vex) as u32
         np1.item_count = 1
-        local e_badg: u64 = gvp2.pack_gvp2(&np1)
-        if e_badg == gvp2.ERR_BAD_GVEC and dummy_st.diag_line >= 1 and dummy_len == 0 then
-            report_pass("pack_gvp2 rejects invalid .gvec input (ERR_BAD_GVEC, out_len=0)", &passed)
+        local e_badg: u64 = vpk2.pack_vpk2(&np1)
+        if e_badg == vpk2.ERR_BAD_VEX and dummy_st.diag_line >= 1 and dummy_len == 0 then
+            report_pass("pack_vpk2 rejects invalid .vex input (ERR_BAD_VEX, out_len=0)", &passed)
         else
-            report_fail("pack_gvp2 invalid .gvec", "expected ERR_BAD_GVEC", e_badg, &failed)
+            report_fail("pack_vpk2 invalid .vex", "expected ERR_BAD_VEX", e_badg, &failed)
         end
 
-        // 8e. Regression: reject control-char icon name "a\nb" (non-printable ASCII) in pack_gvp2 & verify_gvp2
+        // 8e. Regression: reject control-char icon name "a\nb" (non-printable ASCII) in pack_vpk2 & verify_vpk2
         small_items[0].name_ptr = "a\nb"
         small_items[0].name_len = 3
-        small_items[0].data_ptr = good_gvec
-        small_items[0].data_len = cstr_len(good_gvec) as u32
-        local e_ctrl: u64 = gvp2.pack_gvp2(&np1)
-        gvp2.copy_bytes(ref_buf, bufs.out2_buf, core_len)
+        small_items[0].data_ptr = good_vex
+        small_items[0].data_len = cstr_len(good_vex) as u32
+        local e_ctrl: u64 = vpk2.pack_vpk2(&np1)
+        vpk2.copy_bytes(ref_buf, bufs.out2_buf, core_len)
         local s_off_ctrl: u64 = rd_u32(&ref_buf[12]) as u64
         ref_buf[s_off_ctrl] = 10 // '\n' inside first entry name
-        wr_u32(&ref_buf[28], gvp2.compute_gvp2_crc32c(ref_buf, core_len))
-        local e_vctrl: u64 = gvp2.verify_gvp2(ref_buf, core_len, bufs.scratch_buf, bufs.scratch_cap, &vstats)
-        if e_ctrl == gvp2.ERR_BAD_ENTRY and dummy_len == 0 and e_vctrl == gvp2.ERR_BAD_ENTRY then
-            report_pass("reject control-char name \"a\\nb\" in pack_gvp2 & verify_gvp2 (ERR_BAD_ENTRY)", &passed)
+        wr_u32(&ref_buf[28], vpk2.compute_vpk2_crc32c(ref_buf, core_len))
+        local e_vctrl: u64 = vpk2.verify_vpk2(ref_buf, core_len, bufs.scratch_buf, bufs.scratch_cap, &vstats)
+        if e_ctrl == vpk2.ERR_BAD_ENTRY and dummy_len == 0 and e_vctrl == vpk2.ERR_BAD_ENTRY then
+            report_pass("reject control-char name \"a\\nb\" in pack_vpk2 & verify_vpk2 (ERR_BAD_ENTRY)", &passed)
         else
             report_fail("control-char name rejection", "expected ERR_BAD_ENTRY", e_ctrl + e_vctrl, &failed)
         end
@@ -533,26 +533,26 @@ region text
         local lit_al: *const u8 = "[symbolic]\n'lit-alias' = 'icon-a'\n"
         np1.aliases_toml = lit_al
         np1.aliases_len = cstr_len(lit_al)
-        local e_lit: u64 = gvp2.pack_gvp2(&np1)
-        if e_lit == gvp2.OK and dummy_st.entry_count == 2 and dummy_len > 0 then
-            report_pass("pack_gvp2 accepts literal single-quoted TOML alias ('lit-alias' = 'icon-a')", &passed)
+        local e_lit: u64 = vpk2.pack_vpk2(&np1)
+        if e_lit == vpk2.OK and dummy_st.entry_count == 2 and dummy_len > 0 then
+            report_pass("pack_vpk2 accepts literal single-quoted TOML alias ('lit-alias' = 'icon-a')", &passed)
         else
-            report_fail("pack_gvp2 literal TOML alias", "expected OK with 2 entries", e_lit, &failed)
+            report_fail("pack_vpk2 literal TOML alias", "expected OK with 2 entries", e_lit, &failed)
         end
 
-        np1.aliases_len = gvp2.MAX_PACK_BYTES + 1
-        local e_big_al: u64 = gvp2.pack_gvp2(&np1)
-        if e_big_al == gvp2.ERR_BAD_TOML and dummy_len == 0 then
-            report_pass("pack_gvp2 rejects oversized aliases_len > MAX_PACK_BYTES (ERR_BAD_TOML)", &passed)
+        np1.aliases_len = vpk2.MAX_PACK_BYTES + 1
+        local e_big_al: u64 = vpk2.pack_vpk2(&np1)
+        if e_big_al == vpk2.ERR_BAD_TOML and dummy_len == 0 then
+            report_pass("pack_vpk2 rejects oversized aliases_len > MAX_PACK_BYTES (ERR_BAD_TOML)", &passed)
         else
-            report_fail("pack_gvp2 oversized aliases_len", "expected ERR_BAD_TOML", e_big_al, &failed)
+            report_fail("pack_vpk2 oversized aliases_len", "expected ERR_BAD_TOML", e_big_al, &failed)
         end
 
         // Clean up temporary test packs in /tmp/opencode/
-        io.unlink_file("/tmp/opencode/test_icons.gvp")
-        io.unlink_file("/tmp/opencode/test_core_icons.gvp")
+        io.unlink_file("/tmp/opencode/test_icons.vpk")
+        io.unlink_file("/tmp/opencode/test_core_icons.vpk")
 
-        out_cstr(1, "[gvp2_host_test] summary: ")
+        out_cstr(1, "[vpk2_host_test] summary: ")
         out_u64(1, passed)
         out_cstr(1, " passed, ")
         out_u64(1, failed)

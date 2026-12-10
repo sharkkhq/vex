@@ -1,15 +1,15 @@
-// user/gvec/cli/gvec_groudon.asm — Native Dual-Arch Groudon OS GVEC v1.1 & GVP2 Validator/Renderer Worker
-// Artifact: /System/Commands/gvec.gex (100% PIC, Dual-Arch sysv_x64 + aapcs64, --no-simd, --emit gex, Strict W^X)
+// user/vex/cli/vex_ruby.asm — Native Dual-Arch Ruby OS VEX v1.1 & VPK2 Validator/Renderer Worker
+// Artifact: /System/Commands/vex.exe (100% PIC, Dual-Arch sysv_x64 + aapcs64, --no-simd, --emit gex, Strict W^X)
 //
-// Reuses user/gvec/vector.asm & user/gvec/pack/gvp2.asm directly with zero duplication and zero writable BSS.
+// Reuses user/vex/vector.asm & user/vex/pack/vpk2.asm directly with zero duplication and zero writable BSS.
 //
 // Execution Modes (selected automatically by inspecting Slot 3 via SYS_HANDLE_INSPECT):
 //   Mode A — Confined RPC Worker (Slot 3 == OBJ_CHANNEL_END):
-//     Receives one GvecRequest + 1 RO VmObj handle via SYS_CHAN_RECV + Port wait (0% idle CPU),
-//     dispatches OP_VALIDATE / OP_VERIFY_GVP2 / OP_RENDER, seals rendered RGBA8/ARGB8888 output VmObj
-//     permanently read-only NX (VMO_SEAL_FLAG_READ_ONLY), attenuates rights, sends GvecReply, cleans up, exits 0.
-//   Mode B — Interactive Shell Self-Check (Slot 3 != OBJ_CHANNEL_END, e.g. `run /System/Commands/gvec.gex`):
-//     Prints architecture, GVEC v1.1 + GVP2 capabilities, and Slot 3..7 confinement self-audit on H_PANE_CONSOLE,
+//     Receives one VexRequest + 1 RO VmObj handle via SYS_CHAN_RECV + Port wait (0% idle CPU),
+//     dispatches OP_VALIDATE / OP_VERIFY_VPK2 / OP_RENDER, seals rendered RGBA8/ARGB8888 output VmObj
+//     permanently read-only NX (VMO_SEAL_FLAG_READ_ONLY), attenuates rights, sends VexReply, cleans up, exits 0.
+//   Mode B — Interactive Shell Self-Check (Slot 3 != OBJ_CHANNEL_END, e.g. `run /System/Commands/vex.exe`):
+//     Prints architecture, VEX v1.1 + VPK2 capabilities, and Slot 3..7 confinement self-audit on H_PANE_CONSOLE,
 //     then exits 0.
 
 import "l0/types.asm" as typ
@@ -29,9 +29,9 @@ import "user/lib/gfx/color.asm" as color
 import "user/lib/gfx/blur_shadow.asm" as effects
 import "user/lib/system_calls.asm" as usys
 import "user/lib/console_messages.asm" as pcon
-import "user/gvec/vector.asm" as vector
-import "user/gvec/pack/gvp2.asm" as gvp2
-import "user/gvec/pack/ipc_proto.asm" as proto
+import "user/vex/vector.asm" as vector
+import "user/vex/pack/vpk2.asm" as vpk2
+import "user/vex/pack/ipc_proto.asm" as proto
 
 if_arch x86
     bits 64
@@ -40,7 +40,7 @@ end
 export _start
 
 // ---- Worker Buffer Sizing & Console Constants ----
-VERIFY_SCRATCH_BYTES    = 1572864           // 1.5 MiB scratch for GVP2 verify (covers up to MAX_ENTRIES = 16384)
+VERIFY_SCRATCH_BYTES    = 1572864           // 1.5 MiB scratch for VPK2 verify (covers up to MAX_ENTRIES = 16384)
 RENDER_SCRATCH_EXTRA    = 2097152           // 2 MiB geometry arena headroom above staging pixels
 RENDER_SCRATCH_FALLBACK = 524288            // 512 KiB fallback headroom under tight Job quota
 RENDER_SCRATCH_MAX      = 20971520          // 20 MiB max render scratch VmObj (16 MiB 2048x2048 staging + 4 MiB arena)
@@ -125,7 +125,7 @@ contract handle_validate
     stack_net 0
 end
 
-contract handle_verify_gvp2
+contract handle_verify_vpk2
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   none
     clobbers  abi.volatile_gp, flags
@@ -187,13 +187,13 @@ end
 
 region rodata, alloc, align=8
     if_arch x86
-        msg_banner: byte "[gvec.gex] Groudon GVEC v1.1 & GVP2 engine (arch=x86_64, PIC, W^X, zero-SIMD)\n", 0
+        msg_banner: byte "[vex.exe] Ruby VEX v1.1 & VPK2 engine (arch=x86_64, PIC, W^X, zero-SIMD)\n", 0
     elseif_arch aarch64
-        msg_banner: byte "[gvec.gex] Groudon GVEC v1.1 & GVP2 engine (arch=aarch64, PIC, W^X, zero-SIMD)\n", 0
+        msg_banner: byte "[vex.exe] Ruby VEX v1.1 & VPK2 engine (arch=aarch64, PIC, W^X, zero-SIMD)\n", 0
     end
-    msg_caps:       byte "[gvec.gex] ops: OP_VALIDATE (.gvec), OP_VERIFY_GVP2 (CRC32C+deflate+GVEC), OP_RENDER (linear-light)\n", 0
-    msg_mode:       byte "[gvec.gex] mode: interactive self-check (Slot 3 ChannelEnd enables confined RPC worker)\n", 0
-    msg_audit:      byte "[gvec.gex] confinement s3=? s4=? s5=? s6=? s7=?\n", 0
+    msg_caps:       byte "[vex.exe] ops: OP_VALIDATE (.vex), OP_VERIFY_VPK2 (CRC32C+deflate+VEX), OP_RENDER (linear-light)\n", 0
+    msg_mode:       byte "[vex.exe] mode: interactive self-check (Slot 3 ChannelEnd enables confined RPC worker)\n", 0
+    msg_audit:      byte "[vex.exe] confinement s3=? s4=? s5=? s6=? s7=?\n", 0
 
     align 8
     emit crc32c.rodata
@@ -203,7 +203,7 @@ region rodata, alloc, align=8
     emit math.rodata
     emit color.rodata
     emit vector.rodata
-    emit gvp2.rodata
+    emit vpk2.rodata
 end
 
 // ============================================================================
@@ -412,7 +412,7 @@ region text, exec, align=16
             .recv_try:
                 addr_stack @t0, frame.desc
                 mem64[t0 + ipc.ChanMsgDesc.bytes_ptr] = req_p
-                t1 = proto.GvecRequest.SIZE
+                t1 = proto.VexRequest.SIZE
                 mem32[t0 + ipc.ChanMsgDesc.bytes_len] = t1:32
                 mem64[t0 + ipc.ChanMsgDesc.handles_ptr] = h_p
                 t1 = 1
@@ -445,7 +445,7 @@ region text, exec, align=16
 
                 addr_stack @t0, frame.desc
                 mem64[t0 + ipc.ChanMsgDesc.bytes_ptr] = req_p
-                t1 = proto.GvecRequest.SIZE
+                t1 = proto.VexRequest.SIZE
                 mem32[t0 + ipc.ChanMsgDesc.bytes_len] = t1:32
                 mem64[t0 + ipc.ChanMsgDesc.handles_ptr] = h_p
                 t1 = 1
@@ -508,7 +508,7 @@ region text, exec, align=16
             .send_try:
                 addr_stack @t0, frame.desc
                 mem64[t0 + ipc.ChanMsgDesc.bytes_ptr] = rep_p
-                t1 = proto.GvecReply.SIZE
+                t1 = proto.VexReply.SIZE
                 mem32[t0 + ipc.ChanMsgDesc.bytes_len] = t1:32
                 if dup_h ~= 0 then
                     addr_stack @a0, frame.grant
@@ -582,22 +582,22 @@ region text, exec, align=16
             let ch_h @ abi.s0, st_code @ abi.s1, dline @ abi.s2, dcol @ abi.s3
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
             let t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(rep: u8[proto.GvecReply.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(rep: u8[proto.VexReply.SIZE]), align 16
                 ch_h := a0
                 st_code := a1
                 dline := a2
                 dcol := a3
 
                 addr_stack @a0, frame.rep
-                a1 = proto.GvecReply.SIZE
-                invoke gvp2.zero_bytes
+                a1 = proto.VexReply.SIZE
+                invoke vpk2.zero_bytes
 
                 addr_stack @t0, frame.rep
-                movi @t1, proto.GVEC_MAGIC
-                mem32[t0 + proto.GvecReply.magic] = t1:32
-                mem32[t0 + proto.GvecReply.status] = st_code:32
-                mem32[t0 + proto.GvecReply.diag_line] = dline:32
-                mem32[t0 + proto.GvecReply.diag_col] = dcol:32
+                movi @t1, proto.VEX_MAGIC
+                mem32[t0 + proto.VexReply.magic] = t1:32
+                mem32[t0 + proto.VexReply.status] = st_code:32
+                mem32[t0 + proto.VexReply.diag_line] = dline:32
+                mem32[t0 + proto.VexReply.diag_col] = dcol:32
 
                 a0 := ch_h
                 a1 := t0
@@ -614,7 +614,7 @@ region text, exec, align=16
             let ch_h @ abi.s0, in_va @ abi.s1, in_len @ abi.s2
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
             let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(diag: u8[vector.Diagnostic.SIZE], rspec: u8[vector.RenderSpec.SIZE], info: u8[vector.DocumentInfo.SIZE], rep: u8[proto.GvecReply.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(diag: u8[vector.Diagnostic.SIZE], rspec: u8[vector.RenderSpec.SIZE], info: u8[vector.DocumentInfo.SIZE], rep: u8[proto.VexReply.SIZE]), align 16
                 ch_h := a0
                 in_va := a1
                 in_len := a2
@@ -635,7 +635,7 @@ region text, exec, align=16
 
                 addr_stack @a0, frame.rspec
                 a1 = vector.RenderSpec.SIZE
-                invoke gvp2.zero_bytes
+                invoke vpk2.zero_bytes
 
                 addr_stack @t0, frame.rspec
                 mem64[t0 + vector.RenderSpec.src_ptr] = in_va
@@ -657,33 +657,33 @@ region text, exec, align=16
                 end
 
                 addr_stack @a0, frame.rep
-                a1 = proto.GvecReply.SIZE
-                invoke gvp2.zero_bytes
+                a1 = proto.VexReply.SIZE
+                invoke vpk2.zero_bytes
 
                 addr_stack @a0, frame.info
                 addr_stack @a1, frame.rep
-                movi @t0, proto.GVEC_MAGIC
-                mem32[a1 + proto.GvecReply.magic] = t0:32
+                movi @t0, proto.VEX_MAGIC
+                mem32[a1 + proto.VexReply.magic] = t0:32
                 t0 = 0
-                mem32[a1 + proto.GvecReply.status] = t0:32
+                mem32[a1 + proto.VexReply.status] = t0:32
 
                 // Round canvas_w_q16 and canvas_h_q16 to integer pixels
                 t0 = mem64[a0 + vector.DocumentInfo.canvas_w_q16]
                 movi @t1, 32768
                 t0 += t1
                 t0 >>= 16
-                mem32[a1 + proto.GvecReply.canvas_w] = t0:32
+                mem32[a1 + proto.VexReply.canvas_w] = t0:32
 
                 t0 = mem64[a0 + vector.DocumentInfo.canvas_h_q16]
                 movi @t1, 32768
                 t0 += t1
                 t0 >>= 16
-                mem32[a1 + proto.GvecReply.canvas_h] = t0:32
+                mem32[a1 + proto.VexReply.canvas_h] = t0:32
 
                 t0:32 = mem32[a0 + vector.DocumentInfo.frame_count]
-                mem32[a1 + proto.GvecReply.frame_count] = t0:32
+                mem32[a1 + proto.VexReply.frame_count] = t0:32
                 t0:32 = mem32[a0 + vector.DocumentInfo.total_duration_ms]
-                mem32[a1 + proto.GvecReply.duration_ms] = t0:32
+                mem32[a1 + proto.VexReply.duration_ms] = t0:32
 
                 a0 := ch_h
                 a2 = 0
@@ -693,14 +693,14 @@ region text, exec, align=16
             ret
         end
 
-    // handle_verify_gvp2(arg0=channel_h, arg1=in_va, arg2=in_len)
+    // handle_verify_vpk2(arg0=channel_h, arg1=in_va, arg2=in_len)
     align 4
-    handle_verify_gvp2:
+    handle_verify_vpk2:
         do
             let ch_h @ abi.s0, in_va @ abi.s1, in_len @ abi.s2, scr_va @ abi.s3, scr_vmo @ abi.s4
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(stats: u8[gvp2.Gvp2Stats.SIZE], rep: u8[proto.GvecReply.SIZE], verr: u64), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(stats: u8[vpk2.Vpk2Stats.SIZE], rep: u8[proto.VexReply.SIZE], verr: u64), align 16
                 ch_h := a0
                 in_va := a1
                 in_len := a2
@@ -711,7 +711,7 @@ region text, exec, align=16
                 invoke alloc_rw_vmo
                 if r0 == 0 then
                     a0 := ch_h
-                    a1 = gvp2.ERR_SCRATCH_TOO_SMALL
+                    a1 = vpk2.ERR_SCRATCH_TOO_SMALL
                     a2 = 0
                     a3 = 0
                     invoke send_error_reply
@@ -725,7 +725,7 @@ region text, exec, align=16
                 a2 := scr_va
                 movi @a3, VERIFY_SCRATCH_BYTES
                 addr_stack @a4, frame.stats
-                invoke gvp2.verify_gvp2
+                invoke vpk2.verify_vpk2
                 mem64[stack + frame.verr] = r0
 
                 // Release scratch VmObj immediately
@@ -735,32 +735,32 @@ region text, exec, align=16
                 invoke unmap_and_close_vmo
 
                 t0 = mem64[stack + frame.verr]
-                if t0 ~= gvp2.OK then
+                if t0 ~= vpk2.OK then
                     addr_stack @t1, frame.stats
                     a0 := ch_h
                     a1 := t0
-                    a2:32 = mem32[t1 + gvp2.Gvp2Stats.diag_line]
-                    a3:32 = mem32[t1 + gvp2.Gvp2Stats.diag_col]
+                    a2:32 = mem32[t1 + vpk2.Vpk2Stats.diag_line]
+                    a3:32 = mem32[t1 + vpk2.Vpk2Stats.diag_col]
                     invoke send_error_reply
                     goto .done
                 end
 
                 addr_stack @a0, frame.rep
-                a1 = proto.GvecReply.SIZE
-                invoke gvp2.zero_bytes
+                a1 = proto.VexReply.SIZE
+                invoke vpk2.zero_bytes
 
                 addr_stack @a0, frame.stats
                 addr_stack @a1, frame.rep
-                movi @t0, proto.GVEC_MAGIC
-                mem32[a1 + proto.GvecReply.magic] = t0:32
-                t0 = gvp2.OK
-                mem32[a1 + proto.GvecReply.status] = t0:32
-                t0:32 = mem32[a0 + gvp2.Gvp2Stats.entry_count]
-                mem32[a1 + proto.GvecReply.entry_count] = t0:32
-                t0:32 = mem32[a0 + gvp2.Gvp2Stats.unique_payloads]
-                mem32[a1 + proto.GvecReply.unique_payloads] = t0:32
-                t0:32 = mem32[a0 + gvp2.Gvp2Stats.crc32c]
-                mem32[a1 + proto.GvecReply.crc32c] = t0:32
+                movi @t0, proto.VEX_MAGIC
+                mem32[a1 + proto.VexReply.magic] = t0:32
+                t0 = vpk2.OK
+                mem32[a1 + proto.VexReply.status] = t0:32
+                t0:32 = mem32[a0 + vpk2.Vpk2Stats.entry_count]
+                mem32[a1 + proto.VexReply.entry_count] = t0:32
+                t0:32 = mem32[a0 + vpk2.Vpk2Stats.unique_payloads]
+                mem32[a1 + proto.VexReply.unique_payloads] = t0:32
+                t0:32 = mem32[a0 + vpk2.Vpk2Stats.crc32c]
+                mem32[a1 + proto.VexReply.crc32c] = t0:32
 
                 a0 := ch_h
                 a2 = 0
@@ -777,7 +777,7 @@ region text, exec, align=16
             let ch_h @ abi.s0, req_p @ abi.s1, in_va @ abi.s2, in_len @ abi.s3, out_bytes @ abi.s4
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(surf: u8[blit.BlitSurface.SIZE], rspec: u8[vector.RenderSpec.SIZE], diag: u8[vector.Diagnostic.SIZE], rep: u8[proto.GvecReply.SIZE], width: u64, height: u64, out_aln: u64, out_vmo: u64, out_va: u64, scr_sz: u64, scr_vmo: u64, scr_va: u64, rerr: u64), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(surf: u8[blit.BlitSurface.SIZE], rspec: u8[vector.RenderSpec.SIZE], diag: u8[vector.Diagnostic.SIZE], rep: u8[proto.VexReply.SIZE], width: u64, height: u64, out_aln: u64, out_vmo: u64, out_va: u64, scr_sz: u64, scr_vmo: u64, scr_va: u64, rerr: u64), align 16
                 ch_h := a0
                 req_p := a1
                 in_va := a2
@@ -789,8 +789,8 @@ region text, exec, align=16
                 mem64[stack + frame.scr_va] = t0
 
                 // Validate target dimensions & pixel budget
-                t0:32 = mem32[req_p + proto.GvecRequest.width]
-                t1:32 = mem32[req_p + proto.GvecRequest.height]
+                t0:32 = mem32[req_p + proto.VexRequest.width]
+                t1:32 = mem32[req_p + proto.VexRequest.height]
                 if t0 == 0 then
                     a0 := ch_h
                     a1 = vector.ERR_RANGE
@@ -941,17 +941,17 @@ region text, exec, align=16
                 mem32[t0 + vector.RenderSpec.dst_width] = t1:32
                 t1 = mem64[stack + frame.height]
                 mem32[t0 + vector.RenderSpec.dst_height] = t1:32
-                t1:32 = mem32[req_p + proto.GvecRequest.tint_argb]
+                t1:32 = mem32[req_p + proto.VexRequest.tint_argb]
                 mem32[t0 + vector.RenderSpec.tint_argb] = t1:32
-                t1 = mem16[req_p + proto.GvecRequest.flags]
+                t1 = mem16[req_p + proto.VexRequest.flags]
                 mem32[t0 + vector.RenderSpec.flags] = t1:32
                 addr_stack @t1, frame.diag
                 mem64[t0 + vector.RenderSpec.out_diag] = t1
 
                 addr_stack @a0, frame.surf
                 addr_stack @a1, frame.rspec
-                a2:32 = mem32[req_p + proto.GvecRequest.time_ms]
-                a3:32 = mem32[req_p + proto.GvecRequest.frame_idx]
+                a2:32 = mem32[req_p + proto.VexRequest.time_ms]
+                a3:32 = mem32[req_p + proto.VexRequest.frame_idx]
                 invoke vector.render_at
                 mem64[stack + frame.rerr] = r0
 
@@ -1003,21 +1003,21 @@ region text, exec, align=16
                     goto .done
                 end
 
-                // Build GvecReply and attach sealed RO NX out_vmo
+                // Build VexReply and attach sealed RO NX out_vmo
                 addr_stack @a0, frame.rep
-                a1 = proto.GvecReply.SIZE
-                invoke gvp2.zero_bytes
+                a1 = proto.VexReply.SIZE
+                invoke vpk2.zero_bytes
 
                 addr_stack @t0, frame.rep
-                movi @t1, proto.GVEC_MAGIC
-                mem32[t0 + proto.GvecReply.magic] = t1:32
+                movi @t1, proto.VEX_MAGIC
+                mem32[t0 + proto.VexReply.magic] = t1:32
                 t1 = 0
-                mem32[t0 + proto.GvecReply.status] = t1:32
-                mem64[t0 + proto.GvecReply.out_len] = out_bytes
+                mem32[t0 + proto.VexReply.status] = t1:32
+                mem64[t0 + proto.VexReply.out_len] = out_bytes
                 t1 = mem64[stack + frame.width]
-                mem32[t0 + proto.GvecReply.width] = t1:32
+                mem32[t0 + proto.VexReply.width] = t1:32
                 t1 = mem64[stack + frame.height]
-                mem32[t0 + proto.GvecReply.height] = t1:32
+                mem32[t0 + proto.VexReply.height] = t1:32
 
                 a0 := ch_h
                 a1 := t0
@@ -1031,15 +1031,15 @@ region text, exec, align=16
             ret
         end
 
-    // run_worker() — Mode A: Confined single-shot RPC worker on HANDLE_GVEC_CTL (Slot 3)
+    // run_worker() — Mode A: Confined single-shot RPC worker on HANDLE_VEX_CTL (Slot 3)
     align 4
     run_worker:
         do
             let ch_h @ abi.s0, rx_hcnt @ abi.s1, op @ abi.s2, in_len @ abi.s3, err_code @ abi.s4
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(req: u8[proto.GvecRequest.SIZE], rx_h: u64, in_va: u64, in_aln: u64), align 16
-                movi @ch_h, proto.HANDLE_GVEC_CTL
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(req: u8[proto.VexRequest.SIZE], rx_h: u64, in_va: u64, in_aln: u64), align 16
+                movi @ch_h, proto.HANDLE_VEX_CTL
                 t0 = 0
                 mem64[stack + frame.rx_h] = t0
                 mem64[stack + frame.in_va] = t0
@@ -1055,7 +1055,7 @@ region text, exec, align=16
                         goto .cleanup
                     end
                     a0 := ch_h
-                    a1 = gvp2.ERR_INVALID_ARG
+                    a1 = vpk2.ERR_INVALID_ARG
                     a2 = 0
                     a3 = 0
                     invoke send_error_reply
@@ -1068,81 +1068,81 @@ region text, exec, align=16
                 rx_hcnt := r0
                 rx_hcnt >>= 32
 
-                if t0 ~= proto.GvecRequest.SIZE then
-                    err_code = gvp2.ERR_INVALID_ARG
+                if t0 ~= proto.VexRequest.SIZE then
+                    err_code = vpk2.ERR_INVALID_ARG
                     goto .reply_err
                 end
                 if rx_hcnt ~= 1 then
-                    err_code = gvp2.ERR_INVALID_ARG
+                    err_code = vpk2.ERR_INVALID_ARG
                     goto .reply_err
                 end
 
                 addr_stack @t0, frame.req
-                t1:32 = mem32[t0 + proto.GvecRequest.magic]
-                movi @a0, proto.GVEC_MAGIC
+                t1:32 = mem32[t0 + proto.VexRequest.magic]
+                movi @a0, proto.VEX_MAGIC
                 if t1 ~= a0 then
-                    err_code = gvp2.ERR_BAD_MAGIC
+                    err_code = vpk2.ERR_BAD_MAGIC
                     goto .reply_err
                 end
 
-                t1:32 = mem32[t0 + proto.GvecRequest.reserved0]
+                t1:32 = mem32[t0 + proto.VexRequest.reserved0]
                 if t1 ~= 0 then
-                    err_code = gvp2.ERR_INVALID_ARG
+                    err_code = vpk2.ERR_INVALID_ARG
                     goto .reply_err
                 end
-                t1 = mem64[t0 + proto.GvecRequest.reserved1]
+                t1 = mem64[t0 + proto.VexRequest.reserved1]
                 if t1 ~= 0 then
-                    err_code = gvp2.ERR_INVALID_ARG
+                    err_code = vpk2.ERR_INVALID_ARG
                     goto .reply_err
                 end
 
-                op = mem16[t0 + proto.GvecRequest.op]
-                in_len = mem64[t0 + proto.GvecRequest.in_len]
+                op = mem16[t0 + proto.VexRequest.op]
+                in_len = mem64[t0 + proto.VexRequest.in_len]
                 if in_len == 0 then
-                    err_code = gvp2.ERR_TRUNCATED
+                    err_code = vpk2.ERR_TRUNCATED
                     goto .reply_err
                 end
                 movi @a0, proto.MAX_INPUT_BYTES
                 if in_len >u a0 then
-                    err_code = gvp2.ERR_LIMIT
+                    err_code = vpk2.ERR_LIMIT
                     goto .reply_err
                 end
 
                 // Per-opcode flags and input size bounds
-                a0 = mem16[t0 + proto.GvecRequest.flags]
+                a0 = mem16[t0 + proto.VexRequest.flags]
                 if op == proto.OP_VALIDATE then
                     if a0 ~= 0 then
-                        err_code = gvp2.ERR_INVALID_ARG
+                        err_code = vpk2.ERR_INVALID_ARG
                         goto .reply_err
                     end
-                    movi @a1, proto.MAX_GVEC_BYTES
+                    movi @a1, proto.MAX_VEX_BYTES
                     if in_len >u a1 then
-                        err_code = gvp2.ERR_LIMIT
+                        err_code = vpk2.ERR_LIMIT
                         goto .reply_err
                     end
-                elseif op == proto.OP_VERIFY_GVP2 then
+                elseif op == proto.OP_VERIFY_VPK2 then
                     if a0 ~= 0 then
-                        err_code = gvp2.ERR_INVALID_ARG
+                        err_code = vpk2.ERR_INVALID_ARG
                         goto .reply_err
                     end
-                    if in_len <u gvp2.GVP2_HEADER_SIZE then
-                        err_code = gvp2.ERR_TRUNCATED
+                    if in_len <u vpk2.VPK2_HEADER_SIZE then
+                        err_code = vpk2.ERR_TRUNCATED
                         goto .reply_err
                     end
                 elseif op == proto.OP_RENDER then
                     t1 = ~(vector.RENDER_STRETCH | vector.RENDER_DEFLATE)
                     t1 &= a0
                     if t1 ~= 0 then
-                        err_code = gvp2.ERR_INVALID_ARG
+                        err_code = vpk2.ERR_INVALID_ARG
                         goto .reply_err
                     end
-                    movi @a1, proto.MAX_GVEC_BYTES
+                    movi @a1, proto.MAX_VEX_BYTES
                     if in_len >u a1 then
-                        err_code = gvp2.ERR_LIMIT
+                        err_code = vpk2.ERR_LIMIT
                         goto .reply_err
                     end
                 else
-                    err_code = gvp2.ERR_INVALID_ARG
+                    err_code = vpk2.ERR_INVALID_ARG
                     goto .reply_err
                 end
 
@@ -1150,7 +1150,7 @@ region text, exec, align=16
                 a0 := in_len
                 invoke align_up_page
                 if r0 == 0 then
-                    err_code = gvp2.ERR_INVALID_ARG
+                    err_code = vpk2.ERR_INVALID_ARG
                     goto .reply_err
                 end
                 mem64[stack + frame.in_aln] = r0
@@ -1165,9 +1165,9 @@ region text, exec, align=16
                 if r1 ~= err.OK then
                     movi @t0, err.ERR_RANGE
                     if r1 == t0 then
-                        err_code = gvp2.ERR_TRUNCATED
+                        err_code = vpk2.ERR_TRUNCATED
                     else
-                        err_code = gvp2.ERR_INVALID_ARG
+                        err_code = vpk2.ERR_INVALID_ARG
                     end
                     goto .reply_err
                 end
@@ -1178,11 +1178,11 @@ region text, exec, align=16
                     a1 = mem64[stack + frame.in_va]
                     a2 := in_len
                     invoke handle_validate
-                elseif op == proto.OP_VERIFY_GVP2 then
+                elseif op == proto.OP_VERIFY_VPK2 then
                     a0 := ch_h
                     a1 = mem64[stack + frame.in_va]
                     a2 := in_len
-                    invoke handle_verify_gvp2
+                    invoke handle_verify_vpk2
                 else
                     a0 := ch_h
                     addr_stack @a1, frame.req
@@ -1343,8 +1343,8 @@ region text, exec, align=16
                 addr @a0, msg_mode
                 invoke write_console_cstr
 
-                // Copy "[gvec.gex] confinement s3=? s4=? s5=? s6=? s7=?\n"
-                // '?' offsets are 26, 31, 36, 41, 46 (= 26 + i * 5)
+                // Copy "[vex.exe] confinement s3=? s4=? s5=? s6=? s7=?\n"
+                // '?' offsets are 25, 30, 35, 40, 45 (= 25 + i * 5)
                 addr @t0, msg_audit
                 addr_stack @t1, frame.audit_buf
                 n = 0
@@ -1365,7 +1365,7 @@ region text, exec, align=16
                     t0 := i
                     t1 = 5
                     t0 *= t1
-                    t0 += 26
+                    t0 += 25
                     addr_stack @t1, frame.audit_buf
                     mem8[t1 + t0] = r0
                     i += 1
@@ -1389,7 +1389,7 @@ region text, exec, align=16
             let r0 @ abi.ret0, r1 @ abi.ret1
 
             a0 = sc.SYS_HANDLE_INSPECT
-            movi @a1, proto.HANDLE_GVEC_CTL
+            movi @a1, proto.HANDLE_VEX_CTL
             a2 = 0
             a3 = 0
             a4 = 0
@@ -1424,7 +1424,7 @@ region text, exec, align=16
             goto .spin
         end
 
-    // Emit shared runtime, GVEC v1.1 engine & GVP2 library (zero duplication)
+    // Emit shared runtime, VEX v1.1 engine & VPK2 library (zero duplication)
     emit usys.text
     emit crc32c.text
     emit deflate.text
@@ -1436,5 +1436,5 @@ region text, exec, align=16
     emit color.text
     emit effects.text
     emit vector.text
-    emit gvp2.text
+    emit vpk2.text
 end

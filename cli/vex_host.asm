@@ -1,6 +1,6 @@
-// user/gvec/cli/gvec_host.asm — Standalone Linux x86_64 Host CLI Executable (`build/gvec-tool`)
-// Zero libc, strict W^X ELF64, reuses user/gvec/vector.asm & user/gvec/pack/gvp2.asm directly.
-// Build: .kyogre-pinned/kyogre build --target sysv_x64 -I . -o build/gvec-tool user/gvec/cli/gvec_host.asm
+// user/vex/cli/vex_host.asm — Standalone Linux x86_64 Host CLI Executable (`build/vex-tool`)
+// Zero libc, strict W^X ELF64, reuses user/vex/vector.asm & user/vex/pack/vpk2.asm directly.
+// Build: .kyogre-pinned/kyogre build --target sysv_x64 -I . -o build/vex-tool user/vex/cli/vex_host.asm
 
 org 0x400000
 
@@ -14,10 +14,10 @@ import "std/gfx/blit.asm" as blit
 import "user/lib/gfx/math.asm" as math
 import "user/lib/gfx/color.asm" as color
 import "user/lib/gfx/blur_shadow.asm" as effects
-import "user/gvec/vector.asm" as vector
-import "user/gvec/pack/gvp2.asm" as gvp2
-import "user/gvec/cli/host_io.asm" as io
-import "user/gvec/cli/cli_core.asm" as cli
+import "user/vex/vector.asm" as vector
+import "user/vex/pack/vpk2.asm" as vpk2
+import "user/vex/cli/host_io.asm" as io
+import "user/vex/cli/cli_core.asm" as cli
 
 IN_CAP      = 32 * 1024 * 1024
 OUT_CAP     = 32 * 1024 * 1024
@@ -65,7 +65,7 @@ emit math.text
 emit color.text
 emit effects.text
 emit vector.text
-emit gvp2.text
+emit vpk2.text
 emit io.text
 emit cli.text
 
@@ -77,7 +77,7 @@ emit png.rodata
 emit math.rodata
 emit color.rodata
 emit vector.rodata
-emit gvp2.rodata
+emit vpk2.rodata
 emit cli.rodata
 
 align 4096

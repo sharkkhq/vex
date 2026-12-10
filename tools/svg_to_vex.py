@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""SVG -> GVEC v1 (`gvec 1`) offline converter and strict Spec 13 validator.
+"""SVG -> VEX v1 (`vex 1`) offline converter and strict Spec 13 validator.
 
-Conforms strictly to `docs/spec/13-gvec-vector-format.md`.
+Conforms strictly to `docs/spec/13-vex-vector-format.md`.
 Python 3 stdlib only (zero external dependencies).
 """
 
@@ -42,7 +42,7 @@ MIN_LOOP_COUNT = 1
 MAX_LOOP_COUNT = 10_000
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
-# Elementary / GTK symbolic foreground colors mapped to GVEC `current` in symbolic mode
+# Elementary / GTK symbolic foreground colors mapped to VEX `current` in symbolic mode
 SYMBOLIC_MONO_RGB: set[tuple[int, int, int]] = {
     (0x55, 0x57, 0x61),  # elementary slate #555761
     (0x66, 0x66, 0x66),  # #666 / #666666
@@ -128,11 +128,11 @@ def parse_css_stylesheet(css_text: str) -> dict[str, dict[str, str]]:
 # ---- Numeric Formatting ----
 
 def fmt_num(val: float, decimals: int = 4) -> str:
-    """Format a finite float strictly matching GVEC v1 number grammar."""
+    """Format a finite float strictly matching VEX v1 number grammar."""
     if not math.isfinite(val):
-        raise ValueError(f"Non-finite GVEC number: {val}")
+        raise ValueError(f"Non-finite VEX number: {val}")
     if abs(val) > MAX_COORD:
-        raise ValueError(f"GVEC number exceeds coordinate bound: {val}")
+        raise ValueError(f"VEX number exceeds coordinate bound: {val}")
     decimals = max(0, min(6, decimals))
     rounded = round(val, decimals)
     if abs(rounded) < 10 ** (-(decimals + 1)):
@@ -143,7 +143,7 @@ def fmt_num(val: float, decimals: int = 4) -> str:
     if s in ("-0", ""):
         s = "0"
     if not NUMBER_RE.match(s):
-        raise ValueError(f"Formatted number violates GVEC grammar: {s!r} (from {val})")
+        raise ValueError(f"Formatted number violates VEX grammar: {s!r} (from {val})")
     return s
 
 
@@ -399,7 +399,7 @@ def get_href(el: ET.Element) -> str | None:
     return None
 
 
-# ---- SVG Path Parser -> Explicit GVEC v1 Path Commands ----
+# ---- SVG Path Parser -> Explicit VEX v1 Path Commands ----
 
 PATH_CMD_SET = set("MmLlHhVvCcSsQqTtAaZz")
 PATH_TOKEN_RE = re.compile(r"[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
@@ -720,7 +720,7 @@ def transform_path_ops(ops: list[PathOp], m: Matrix) -> list[PathOp]:
 
 
 def format_path_ops(ops: list[PathOp]) -> list[str]:
-    """Format typed absolute path ops into GVEC v1 path command lines."""
+    """Format typed absolute path ops into VEX v1 path command lines."""
     cmds: list[str] = []
     for op in ops:
         kind = op[0]
@@ -783,7 +783,7 @@ def ellipse_to_path_ops(cx: float, cy: float, rx: float, ry: float) -> list[Path
 
 
 def convert_svg_path(d: str) -> tuple[list[str], tuple[float, float, float, float] | None]:
-    """Convert an SVG path `d` attribute into absolute GVEC path command lines + approximate bbox."""
+    """Convert an SVG path `d` attribute into absolute VEX path command lines + approximate bbox."""
     ops, bbox = parse_svg_path_ops(d)
     return format_path_ops(ops), bbox
 
@@ -842,7 +842,7 @@ class SvgStyle:
     visibility: str = "visible"
 
 
-class SvgToGvecConverter:
+class SvgToVexConverter:
     def __init__(
         self,
         symbolic: bool = False,
@@ -988,7 +988,7 @@ class SvgToGvecConverter:
         if not stops:
             return None
         if spread == "reflect":
-            self.warn(f"gradient '{gid}' uses spreadMethod='reflect' (GVEC v1 pads endpoint stops)")
+            self.warn(f"gradient '{gid}' uses spreadMethod='reflect' (VEX v1 pads endpoint stops)")
         mat = parse_transform(transform_str)
         return (kind, units, mat, attrs, stops)
 
@@ -1828,7 +1828,7 @@ class SvgToGvecConverter:
             elif bm not in ("normal", "inherit"):
                 self.warn(f"element uses unsupported mix-blend-mode={bm_raw!r} (not translated)")
 
-        # Emit an isolated GVEC `layer` for multi-child translucent <g> to avoid overlap double-darkening
+        # Emit an isolated VEX `layer` for multi-child translucent <g> to avoid overlap double-darkening
         alpha_s = fmt_num(eff_op)
         use_group_layer = (
             tag == "g"
@@ -1860,7 +1860,7 @@ class SvgToGvecConverter:
         need_push = (t_cmd is not None) or (clip_id is not None) or (blur_val is not None) or (blend_val is not None)
         if need_push:
             if len(self.state_stack) + self._block_depth >= MAX_NESTING - 2:
-                self.warn("nesting depth approached GVEC limit; flattening subtree")
+                self.warn("nesting depth approached VEX limit; flattening subtree")
                 need_push = False
             else:
                 self._push()
@@ -2144,7 +2144,7 @@ class SvgToGvecConverter:
         cw, ch, cleaned = self.convert_frame_body(svg_text)
 
         out_lines = [
-            "gvec 1",
+            "vex 1",
             f"canvas {fmt_num(cw)} {fmt_num(ch)}",
         ]
         if hotspot is not None:
@@ -2196,10 +2196,10 @@ class SvgToGvecConverter:
         return cur
 
 
-# ---- Strict GVEC v1 Validator (Spec 13) ----
+# ---- Strict VEX v1 Validator (Spec 13) ----
 
 @dataclasses.dataclass
-class GvecInfo:
+class VexInfo:
     canvas_w: float
     canvas_h: float
     gradients: int
@@ -2227,7 +2227,7 @@ def _strip_comment(line: str) -> str:
 
 def _check_num(tok: str, lineno: int) -> float:
     if not NUMBER_RE.match(tok):
-        raise ValueError(f"line {lineno}: invalid GVEC number {tok!r}")
+        raise ValueError(f"line {lineno}: invalid VEX number {tok!r}")
     v = float(tok)
     if abs(v) > MAX_COORD:
         raise ValueError(f"line {lineno}: number out of range {tok!r}")
@@ -2259,13 +2259,13 @@ def _check_paint(tok: str, defined_grads: set[str], lineno: int) -> bool:
     raise ValueError(f"line {lineno}: invalid paint token {tok!r}")
 
 
-def validate_gvec(text: str) -> GvecInfo:
-    """Strictly validate GVEC v1 text against docs/spec/13-gvec-vector-format.md."""
+def validate_vex(text: str) -> VexInfo:
+    """Strictly validate VEX v1 text against docs/spec/13-vex-vector-format.md."""
     raw_bytes = text.encode("utf-8")
     if raw_bytes.startswith(b"\xEF\xBB\xBF"):
-        raise ValueError("UTF-8 BOM is not permitted in GVEC v1")
+        raise ValueError("UTF-8 BOM is not permitted in VEX v1")
     if b"\r" in raw_bytes.replace(b"\r\n", b""):
-        raise ValueError("bare CR is not permitted in GVEC v1")
+        raise ValueError("bare CR is not permitted in VEX v1")
 
     lines = text.splitlines()
     idx = 0
@@ -2283,8 +2283,8 @@ def validate_gvec(text: str) -> GvecInfo:
         return None
 
     first = next_tokens()
-    if first is None or first[1] != ["gvec", "1"]:
-        raise ValueError("file must begin with 'gvec 1'")
+    if first is None or first[1] != ["vex", "1"]:
+        raise ValueError("file must begin with 'vex 1'")
 
     second = next_tokens()
     if second is None or len(second[1]) != 3 or second[1][0] != "canvas":
@@ -2747,10 +2747,10 @@ def validate_gvec(text: str) -> GvecInfo:
                 validate_stream(top_level=False, base_depth=next_depth, stop_tokens=("content",))
                 validate_stream(top_level=False, base_depth=next_depth, stop_tokens=("end",))
             else:
-                raise ValueError(f"line {ln}: unknown GVEC v1 command {op!r}")
+                raise ValueError(f"line {ln}: unknown VEX v1 command {op!r}")
 
     validate_stream(top_level=True, base_depth=0, stop_tokens=())
-    return GvecInfo(
+    return VexInfo(
         canvas_w=cw,
         canvas_h=ch,
         gradients=len(defined_grads),
@@ -3086,12 +3086,12 @@ def convert_cursor_dir(
     *,
     symbolic: bool = False,
     loop: str = "infinite",
-) -> tuple[str, list[str], GvecInfo]:
-    """Convert an upstream elementary/icons `cursors/cursors_scalable/<name>/` directory into GVEC v1.
+) -> tuple[str, list[str], VexInfo]:
+    """Convert an upstream elementary/icons `cursors/cursors_scalable/<name>/` directory into VEX v1.
 
-    Reads `metadata.json` for exact hotspot coordinates (scaled into the GVEC canvas space if
+    Reads `metadata.json` for exact hotspot coordinates (scaled into the VEX canvas space if
     `nominal_size` differs from the SVG canvas) and frame delays. Single-frame cursors emit a
-    static `.gvec` with `hotspot X Y`; multi-frame cursors emit `hotspot X Y`, `loop infinite`,
+    static `.vex` with `hotspot X Y`; multi-frame cursors emit `hotspot X Y`, `loop infinite`,
     hoisted deduplicated gradients/rasters/defines, and one `frame <delay> ... end` block per frame.
     """
     meta_path = cursor_dir / "metadata.json"
@@ -3108,12 +3108,12 @@ def convert_cursor_dir(
 
     if len(meta) == 1:
         svg_path = resolve_cursor_frame_path(cursor_dir, str(first["filename"]))
-        conv = SvgToGvecConverter(symbolic=symbolic)
+        conv = SvgToVexConverter(symbolic=symbolic)
         cw, ch, cleaned = conv.convert_frame_body(svg_path.read_text(encoding="utf-8"))
         hx = raw_hx * (cw / nominal) if nominal > 0.0 else raw_hx
         hy = raw_hy * (ch / nominal) if nominal > 0.0 else raw_hy
         out_lines = [
-            "gvec 1",
+            "vex 1",
             f"canvas {fmt_num(cw)} {fmt_num(ch)}",
             f"hotspot {fmt_num(hx)} {fmt_num(hy)}",
         ]
@@ -3126,12 +3126,12 @@ def convert_cursor_dir(
         if cleaned:
             out_lines.append("")
             out_lines.extend(cleaned)
-        gvec_text = "\n".join(out_lines) + "\n"
-        info = validate_gvec(gvec_text)
+        vex_text = "\n".join(out_lines) + "\n"
+        info = validate_vex(vex_text)
         if dst is not None:
             dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.write_text(gvec_text, encoding="utf-8", newline="\n")
-        return gvec_text, conv.warnings, info
+            dst.write_text(vex_text, encoding="utf-8", newline="\n")
+        return vex_text, conv.warnings, info
 
     # Multi-frame animated cursor: hoist & deduplicate all gradients/rasters across frames
     shared_grads: dict[tuple, str] = {}
@@ -3149,7 +3149,7 @@ def convert_cursor_dir(
         delay = int(entry.get("delay", 40))
         if not (MIN_FRAME_MS <= delay <= MAX_DURATION_MS):
             raise ValueError(f"{meta_path}: frame {fi} delay {delay} ms out of [{MIN_FRAME_MS},{MAX_DURATION_MS}]")
-        conv = SvgToGvecConverter(
+        conv = SvgToVexConverter(
             symbolic=symbolic,
             shared_grads=shared_grads,
             shared_grad_defs=shared_grad_defs,
@@ -3178,7 +3178,7 @@ def convert_cursor_dir(
     define_defs, final_frames = _dedup_frame_bodies(frame_bodies, used_names)
 
     out_lines = [
-        "gvec 1",
+        "vex 1",
         f"canvas {fmt_num(canvas_w)} {fmt_num(canvas_h)}",
         f"hotspot {fmt_num(hx)} {fmt_num(hy)}",
         f"loop {loop}",
@@ -3199,12 +3199,12 @@ def convert_cursor_dir(
             out_lines.append(f"    {ln}")
         out_lines.append("end")
 
-    gvec_text = "\n".join(out_lines) + "\n"
-    info = validate_gvec(gvec_text)
+    vex_text = "\n".join(out_lines) + "\n"
+    info = validate_vex(vex_text)
     if dst is not None:
         dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_text(gvec_text, encoding="utf-8", newline="\n")
-    return gvec_text, warnings, info
+        dst.write_text(vex_text, encoding="utf-8", newline="\n")
+    return vex_text, warnings, info
 
 
 def convert_svg_file(
@@ -3213,30 +3213,30 @@ def convert_svg_file(
     symbolic: bool | None = None,
     *,
     hotspot: tuple[float, float] | None = None,
-) -> tuple[str, list[str], GvecInfo]:
+) -> tuple[str, list[str], VexInfo]:
     if symbolic is None:
         symbolic = src.stem.endswith(("-symbolic", "-symbolic-rtl"))
-    conv = SvgToGvecConverter(symbolic=symbolic)
-    gvec_text = conv.convert(src.read_text(encoding="utf-8"), hotspot=hotspot)
-    info = validate_gvec(gvec_text)
+    conv = SvgToVexConverter(symbolic=symbolic)
+    vex_text = conv.convert(src.read_text(encoding="utf-8"), hotspot=hotspot)
+    info = validate_vex(vex_text)
     if dst is not None:
         dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_text(gvec_text, encoding="utf-8", newline="\n")
-    return gvec_text, conv.warnings, info
+        dst.write_text(vex_text, encoding="utf-8", newline="\n")
+    return vex_text, conv.warnings, info
 
 
 def main(argv: Iterable[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Convert SVG (or cursor dir) to GVEC v1 (`gvec 1`) and validate against Spec 13")
-    ap.add_argument("input", type=Path, help="Input .svg file, cursor directory (with metadata.json), or .gvec file with --validate")
-    ap.add_argument("-o", "--output", type=Path, help="Output .gvec file (default: stdout)")
+    ap = argparse.ArgumentParser(description="Convert SVG (or cursor dir) to VEX v1 (`vex 1`) and validate against Spec 13")
+    ap.add_argument("input", type=Path, help="Input .svg file, cursor directory (with metadata.json), or .vex file with --validate")
+    ap.add_argument("-o", "--output", type=Path, help="Output .vex file (default: stdout)")
     ap.add_argument("--symbolic", action="store_true", help="Force symbolic mode (map monochrome fills to `current`)")
     ap.add_argument("--color", action="store_true", help="Force full-color mode (never map to `current`)")
     ap.add_argument("--cursor-dir", action="store_true", help="Convert an upstream elementary/icons cursor directory (metadata.json + SVG frames)")
-    ap.add_argument("--validate", action="store_true", help="Validate an existing .gvec file instead of converting SVG")
+    ap.add_argument("--validate", action="store_true", help="Validate an existing .vex file instead of converting SVG")
     args = ap.parse_args(list(argv) if argv is not None else None)
 
     if args.validate:
-        info = validate_gvec(args.input.read_text(encoding="utf-8"))
+        info = validate_vex(args.input.read_text(encoding="utf-8"))
         extra = ""
         if info.hotspot is not None:
             extra += f" hotspot=({fmt_num(info.hotspot[0])},{fmt_num(info.hotspot[1])})"
@@ -3245,7 +3245,7 @@ def main(argv: Iterable[str] | None = None) -> int:
         if info.loop is not None:
             extra += f" loop={info.loop}"
         print(
-            f"[GVEC1 OK] {args.input}: canvas={fmt_num(info.canvas_w)}x{fmt_num(info.canvas_h)} "
+            f"[VEX1 OK] {args.input}: canvas={fmt_num(info.canvas_w)}x{fmt_num(info.canvas_h)} "
             f"grads={info.gradients} shapes={info.shapes} segs={info.path_segments} current={info.uses_current}{extra}"
         )
         return 0
@@ -3253,14 +3253,14 @@ def main(argv: Iterable[str] | None = None) -> int:
     if args.cursor_dir or args.input.is_dir():
         text, warnings, info = convert_cursor_dir(args.input, args.output, symbolic=args.symbolic)
         for w in warnings:
-            print(f"[svg_to_gvec WARN] {args.input.name}: {w}", file=sys.stderr)
+            print(f"[svg_to_vex WARN] {args.input.name}: {w}", file=sys.stderr)
         if args.output is None:
             sys.stdout.write(text)
         else:
             hs_s = f" hotspot=({fmt_num(info.hotspot[0])},{fmt_num(info.hotspot[1])})" if info.hotspot else ""
             fr_s = f" {info.frames} frames" if info.frames else ""
             print(
-                f"[svg_to_gvec] {args.input.name} -> {args.output} "
+                f"[svg_to_vex] {args.input.name} -> {args.output} "
                 f"({len(text)} B, {fmt_num(info.canvas_w)}x{fmt_num(info.canvas_h)}, "
                 f"{info.gradients} grads, {info.shapes} shapes{hs_s}{fr_s})"
             )
@@ -3269,12 +3269,12 @@ def main(argv: Iterable[str] | None = None) -> int:
     sym: bool | None = True if args.symbolic else (False if args.color else None)
     text, warnings, info = convert_svg_file(args.input, args.output, symbolic=sym)
     for w in warnings:
-        print(f"[svg_to_gvec WARN] {args.input.name}: {w}", file=sys.stderr)
+        print(f"[svg_to_vex WARN] {args.input.name}: {w}", file=sys.stderr)
     if args.output is None:
         sys.stdout.write(text)
     else:
         print(
-            f"[svg_to_gvec] {args.input.name} -> {args.output} "
+            f"[svg_to_vex] {args.input.name} -> {args.output} "
             f"({len(text)} B, {fmt_num(info.canvas_w)}x{fmt_num(info.canvas_h)}, "
             f"{info.gradients} grads, {info.shapes} shapes)"
         )

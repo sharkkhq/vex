@@ -1,4 +1,4 @@
-// user/gvec/pack/check_all.asm — Dual-Arch Contract & --no-simd Proof Gate for GVEC Pack Library
+// user/vex/pack/check_all.asm — Dual-Arch Contract & --no-simd Proof Gate for VEX Pack Library
 import "std/hash/crc32c.asm" as crc32c
 import "std/compress/deflate.asm" as deflate
 import "std/toml.asm" as toml
@@ -8,9 +8,9 @@ import "std/gfx/blit.asm" as blit
 import "user/lib/gfx/math.asm" as math
 import "user/lib/gfx/color.asm" as color
 import "user/lib/gfx/blur_shadow.asm" as effects
-import "user/gvec/vector.asm" as vector
-import "user/gvec/pack/gvp2.asm" as gvp2
-import "user/gvec/pack/ipc_proto.asm" as proto
+import "user/vex/vector.asm" as vector
+import "user/vex/pack/vpk2.asm" as vpk2
+import "user/vex/pack/ipc_proto.asm" as proto
 
 org 0x100000
 emit crc32c.text
@@ -23,7 +23,7 @@ emit math.text
 emit color.text
 emit effects.text
 emit vector.text
-emit gvp2.text
+emit vpk2.text
 
 align 8
 emit crc32c.rodata
@@ -33,4 +33,4 @@ emit png.rodata
 emit math.rodata
 emit color.rodata
 emit vector.rodata
-emit gvp2.rodata
+emit vpk2.rodata

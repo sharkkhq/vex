@@ -1,4 +1,4 @@
-// user/gvec/cli/host_io.asm — Minimal Dual-Arch Linux Syscall I/O Adapter for gvec-tool & tests
+// user/vex/cli/host_io.asm — Minimal Dual-Arch Linux Syscall I/O Adapter for vex-tool & tests
 // Zero libc, 0 bytes emitted on import, contract-proven on sysv_x64 & aapcs64.
 
 import "std/abi/linux.asm" as sys

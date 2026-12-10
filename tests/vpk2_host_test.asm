@@ -1,5 +1,5 @@
-// user/gvec/tests/gvp2_host_test.asm — Native Linux x86_64 Host Test Suite (`build/gvp2_host_test`)
-// Build: .kyogre-pinned/kyogre build --target sysv_x64 -I . -o build/gvp2_host_test user/gvec/tests/gvp2_host_test.asm
+// user/vex/tests/vpk2_host_test.asm — Native Linux x86_64 Host Test Suite (`build/vpk2_host_test`)
+// Build: .kyogre-pinned/kyogre build --target sysv_x64 -I . -o build/vpk2_host_test user/vex/tests/vpk2_host_test.asm
 
 org 0x400000
 
@@ -13,10 +13,10 @@ import "std/gfx/blit.asm" as blit
 import "user/lib/gfx/math.asm" as math
 import "user/lib/gfx/color.asm" as color
 import "user/lib/gfx/blur_shadow.asm" as effects
-import "user/gvec/vector.asm" as vector
-import "user/gvec/pack/gvp2.asm" as gvp2
-import "user/gvec/cli/host_io.asm" as io
-import "user/gvec/tests/gvp2_test_core.asm" as tests
+import "user/vex/vector.asm" as vector
+import "user/vex/pack/vpk2.asm" as vpk2
+import "user/vex/cli/host_io.asm" as io
+import "user/vex/tests/vpk2_test_core.asm" as tests
 
 IN_CAP      = 16 * 1024 * 1024
 OUT_CAP     = 16 * 1024 * 1024
@@ -64,7 +64,7 @@ emit math.text
 emit color.text
 emit effects.text
 emit vector.text
-emit gvp2.text
+emit vpk2.text
 emit io.text
 emit tests.text
 
@@ -76,7 +76,7 @@ emit png.rodata
 emit math.rodata
 emit color.rodata
 emit vector.rodata
-emit gvp2.rodata
+emit vpk2.rodata
 emit tests.rodata
 
 align 4096

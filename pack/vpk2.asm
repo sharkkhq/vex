@@ -3,13 +3,13 @@
 import "std/hash/crc32c.asm" as crc32c
 import "std/compress/deflate.asm" as deflate
 import "std/toml.asm" as toml
-import "user/gvec/vector.asm" as vec
-GVP2_MAGIC = 844125767
-GVP2_VERSION = 1
-GVP2_HEADER_SIZE = 32
-GVP2_ENTRY_SIZE = 24
-KIND_RAW_GVEC = 1
-KIND_DEFLATE_GVEC = 3
+import "user/vex/vector.asm" as vec
+VPK2_MAGIC = 843796566
+VPK2_VERSION = 1
+VPK2_HEADER_SIZE = 32
+VPK2_ENTRY_SIZE = 24
+KIND_RAW_VEX = 1
+KIND_DEFLATE_VEX = 3
 FLAG_SYMBOLIC = 1
 FLAG_COLOR = 2
 COMPRESS_NONE = 4294967295
@@ -29,7 +29,7 @@ ERR_BAD_CRC = 6
 ERR_UNSORTED = 7
 ERR_BAD_ENTRY = 8
 ERR_BAD_DEFLATE = 9
-ERR_BAD_GVEC = 10
+ERR_BAD_VEX = 10
 ERR_BAD_TOML = 11
 ERR_BAD_ALIAS = 12
 ERR_DUPLICATE_NAME = 13
@@ -37,7 +37,7 @@ ERR_ALIAS_CYCLE = 14
 ERR_BUFFER_TOO_SMALL = 15
 ERR_SCRATCH_TOO_SMALL = 16
 ERR_LIMIT = 17
-struct Gvp2Header, layout=c
+struct Vpk2Header, layout=c
     magic: u32
     version: u16
     flags: u16
@@ -48,18 +48,18 @@ struct Gvp2Header, layout=c
     total_bytes: u32
     crc32c: u32
 end
-assert Gvp2Header.SIZE == 32
-assert Gvp2Header.magic == 0
-assert Gvp2Header.version == 4
-assert Gvp2Header.flags == 6
-assert Gvp2Header.entry_count == 8
-assert Gvp2Header.strings_off == 12
-assert Gvp2Header.strings_len == 16
-assert Gvp2Header.payloads_off == 20
-assert Gvp2Header.total_bytes == 24
-assert Gvp2Header.crc32c == 28
+assert Vpk2Header.SIZE == 32
+assert Vpk2Header.magic == 0
+assert Vpk2Header.version == 4
+assert Vpk2Header.flags == 6
+assert Vpk2Header.entry_count == 8
+assert Vpk2Header.strings_off == 12
+assert Vpk2Header.strings_len == 16
+assert Vpk2Header.payloads_off == 20
+assert Vpk2Header.total_bytes == 24
+assert Vpk2Header.crc32c == 28
 
-struct Gvp2Entry, layout=c
+struct Vpk2Entry, layout=c
     name_off: u32
     name_len: u16
     kind: u8
@@ -70,16 +70,16 @@ struct Gvp2Entry, layout=c
     nominal_size: u16
     reserved: u16
 end
-assert Gvp2Entry.SIZE == 24
-assert Gvp2Entry.name_off == 0
-assert Gvp2Entry.name_len == 4
-assert Gvp2Entry.kind == 6
-assert Gvp2Entry.flags == 7
-assert Gvp2Entry.payload_off == 8
-assert Gvp2Entry.payload_len == 12
-assert Gvp2Entry.raw_len == 16
-assert Gvp2Entry.nominal_size == 20
-assert Gvp2Entry.reserved == 22
+assert Vpk2Entry.SIZE == 24
+assert Vpk2Entry.name_off == 0
+assert Vpk2Entry.name_len == 4
+assert Vpk2Entry.kind == 6
+assert Vpk2Entry.flags == 7
+assert Vpk2Entry.payload_off == 8
+assert Vpk2Entry.payload_len == 12
+assert Vpk2Entry.raw_len == 16
+assert Vpk2Entry.nominal_size == 20
+assert Vpk2Entry.reserved == 22
 
 struct IconInput, layout=c
     name_ptr: u64 // hydro: *const u8
@@ -107,7 +107,7 @@ assert NameSlice.SIZE == 16
 assert NameSlice.ptr == 0
 assert NameSlice.len == 8
 
-struct Gvp2Stats, layout=c
+struct Vpk2Stats, layout=c
     entry_count: u32
     unique_payloads: u32
     alias_count: u32
@@ -123,21 +123,21 @@ struct Gvp2Stats, layout=c
     failed_index: u32
     reserved: u32
 end
-assert Gvp2Stats.SIZE == 64
-assert Gvp2Stats.entry_count == 0
-assert Gvp2Stats.unique_payloads == 4
-assert Gvp2Stats.alias_count == 8
-assert Gvp2Stats.dedup_hits == 12
-assert Gvp2Stats.symbolic_count == 16
-assert Gvp2Stats.color_count == 20
-assert Gvp2Stats.compressed_count == 24
-assert Gvp2Stats.crc32c == 28
-assert Gvp2Stats.unique_raw_bytes == 32
-assert Gvp2Stats.pack_bytes == 40
-assert Gvp2Stats.diag_line == 48
-assert Gvp2Stats.diag_col == 52
-assert Gvp2Stats.failed_index == 56
-assert Gvp2Stats.reserved == 60
+assert Vpk2Stats.SIZE == 64
+assert Vpk2Stats.entry_count == 0
+assert Vpk2Stats.unique_payloads == 4
+assert Vpk2Stats.alias_count == 8
+assert Vpk2Stats.dedup_hits == 12
+assert Vpk2Stats.symbolic_count == 16
+assert Vpk2Stats.color_count == 20
+assert Vpk2Stats.compressed_count == 24
+assert Vpk2Stats.crc32c == 28
+assert Vpk2Stats.unique_raw_bytes == 32
+assert Vpk2Stats.pack_bytes == 40
+assert Vpk2Stats.diag_line == 48
+assert Vpk2Stats.diag_col == 52
+assert Vpk2Stats.failed_index == 56
+assert Vpk2Stats.reserved == 60
 
 struct PackParams, layout=c
     items: u64 // hydro: *const IconInput
@@ -153,7 +153,7 @@ struct PackParams, layout=c
     out_len: u64 // hydro: *u64
     scratch: u64 // hydro: *u8
     scratch_cap: u64
-    out_stats: u64 // hydro: *Gvp2Stats
+    out_stats: u64 // hydro: *Vpk2Stats
 end
 assert PackParams.SIZE == 96
 assert PackParams.items == 0
@@ -398,8 +398,8 @@ contract fill_core_icon_names
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
-// hydro: function compute_gvp2_crc32c(pack_ptr: *const u8, pack_len: u64): u32
-contract compute_gvp2_crc32c
+// hydro: function compute_vpk2_crc32c(pack_ptr: *const u8, pack_len: u64): u32
+contract compute_vpk2_crc32c
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
@@ -411,8 +411,8 @@ contract hash_payload_key
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
-// hydro: function verify_gvp2(pack_ptr: *const u8, pack_len: u64, scratch: *u8, scratch_cap: u64, out_stats: *Gvp2Stats): u64
-contract verify_gvp2
+// hydro: function verify_vpk2(pack_ptr: *const u8, pack_len: u64, scratch: *u8, scratch_cap: u64, out_stats: *Vpk2Stats): u64
+contract verify_vpk2
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
@@ -472,8 +472,8 @@ contract sort_pack_records
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
-// hydro: function pack_gvp2(params: *PackParams): u64
-contract pack_gvp2
+// hydro: function pack_vpk2(params: *PackParams): u64
+contract pack_vpk2
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
@@ -1588,7 +1588,7 @@ fill_core_icon_names:
     end
 
 align 4
-compute_gvp2_crc32c:
+compute_vpk2_crc32c:
     do
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
         let r0 @ abi.ret0, r1 @ abi.ret1
@@ -1762,7 +1762,7 @@ hash_payload_key:
     end
 
 align 4
-verify_gvp2:
+verify_vpk2:
     do
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
         let r0 @ abi.ret0, r1 @ abi.ret1
@@ -1830,7 +1830,7 @@ verify_gvp2:
             t0 := r0
             mem64[stack + frame.l5] = t0
             t0 = mem64[stack + frame.l5]
-            movi @t1, 844125767
+            movi @t1, 843796566
             if t0 ~= t1 then
             t0 = 3
             r0 := t0
@@ -2011,7 +2011,7 @@ verify_gvp2:
             a0 := t0
             t0 = mem64[stack + frame.l1]
             a1 := t0
-            invoke compute_gvp2_crc32c
+            invoke compute_vpk2_crc32c
             t0 := r0
             mem64[stack + frame.l16] = t0
             t0 = mem64[stack + frame.l16]
@@ -4577,7 +4577,7 @@ sort_pack_records:
     end
 
 align 4
-pack_gvp2:
+pack_vpk2:
     do
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
         let r0 @ abi.ret0, r1 @ abi.ret1
@@ -7822,7 +7822,7 @@ pack_gvp2:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a0 := t0
-            movi @t0, 844125767
+            movi @t0, 843796566
             a1 := t0
             invoke wr_u32
             t0 := r_s0
@@ -7953,7 +7953,7 @@ pack_gvp2:
             a3 := t0
             addr_stack @t0, frame.l106
             a4 := t0
-            invoke verify_gvp2
+            invoke verify_vpk2
             t0 := r0
             mem64[stack + frame.l107] = t0
             t0 = mem64[stack + frame.l107]

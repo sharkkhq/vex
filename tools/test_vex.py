@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Conformance, Negative-Transactional & Full 90-Icon Corpus Test Suite for GVEC v1.
+"""Conformance, Negative-Transactional & Full Icon Corpus Test Suite for VEX v1.
 
-Verifies `user/gvec/vector.asm` (+ `vector_rast.asm`, `vector_parse.asm`):
+Verifies `user/vex/vector.asm` (+ `vector_rast.asm`, `vector_parse.asm`):
   1. Dual-arch (`sysv_x64`, `aapcs64`) `--no-simd --contracts` proof & clean builds.
   2. Built-in unit tests in `./build/vector_host_test`.
   3. Positive Spec 13 conformance tests with pixel-level PPM verification.
   4. Negative Spec 13 grammar/domain/limit & transactional rollback tests
      (asserting non-zero error AND 100% untouched destination surface bytes).
-  5. Full 90-icon real corpus test against `assets/rayquaza/icons/icons.gvp`
-     at 16px, 32px, and 64px (270 renders) + compressed `kind=3` GVP2 pack round-trip.
+  5. Full real icon corpus test against `assets/emerald/icons/icons.vpk`
+     at 16px, 32px, and 64px + compressed `kind=3` VPK2 pack round-trip.
 
 Python 3 stdlib only.
 """
@@ -26,9 +26,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 KYOGRE = ROOT / ".kyogre-pinned" / "kyogre"
 HOST_BIN = ROOT / "build" / "vector_host_test"
-HOST_SRC = ROOT / "user" / "gvec" / "tests" / "vector_host_test.asm"
-ICONS_GVP = ROOT / "assets" / "rayquaza" / "icons" / "icons.gvp"
-ICONS_SRC = ROOT / "assets" / "rayquaza" / "icons" / "src"
+HOST_SRC = ROOT / "user" / "vex" / "tests" / "vector_host_test.asm"
+ICONS_VPK = ROOT / "assets" / "emerald" / "icons" / "icons.vpk"
+ICONS_SRC = ROOT / "assets" / "emerald" / "icons" / "src"
 
 TMP_ROOT = Path("/tmp/opencode") if Path("/tmp/opencode").is_dir() else Path(tempfile.gettempdir())
 
@@ -73,7 +73,7 @@ def step_1_contracts_and_builds(work: Path) -> None:
         'import "user/lib/gfx/math.asm" as math\n'
         'import "user/lib/gfx/color.asm" as color\n'
         'import "user/lib/gfx/blur_shadow.asm" as effects\n'
-        'import "user/gvec/vector.asm" as vector\n'
+        'import "user/vex/vector.asm" as vector\n'
         "org 0x100000\n"
         "emit codec.text\nemit deflate.text\nemit png.text\nemit blit.text\n"
         "emit math.text\nemit color.text\nemit effects.text\nemit vector.text\n"
@@ -105,31 +105,31 @@ def step_2_builtin_tests() -> None:
     r = run_cmd([str(HOST_BIN)], check=True)
     for ln in r.stdout.splitlines():
         print(f"      {ln}")
-    assert "ALL 6 GVEC BUILT-IN HOST TESTS PASSED" in r.stdout
+    assert "ALL 15 VEX BUILT-IN HOST TESTS PASSED" in r.stdout
 
 
 def step_3_positive_conformance(work: Path) -> None:
     print("[3/5] Running positive Spec 13 conformance & pixel-accuracy checks...")
-    f_gvec = work / "pos.gvec"
+    f_vex = work / "pos.vex"
     f_ppm = work / "pos.ppm"
 
     # 3a. Squircle (n=4) vs circular roundrect (n=2): at corner diagonal (8.5, 8.5) of (0,0,64,64,r=32),
     # circular dist from (32,32) is sqrt(23.5^2+23.5^2)=33.23 > 32 (OUTSIDE roundrect),
     # superellipse n=4 norm is (23.5/32)^4 + (23.5/32)^4 = 0.581 < 1 (INSIDE squircle!)
-    f_gvec.write_text("gvec 1\ncanvas 64 64\nfill #FFFFFF\nroundrect 0 0 64 64 32\n", encoding="utf-8")
-    run_cmd([str(HOST_BIN), "--file", str(f_gvec), "--size", "64", "--out-ppm", str(f_ppm)], check=True)
+    f_vex.write_text("vex 1\ncanvas 64 64\nfill #FFFFFF\nroundrect 0 0 64 64 32\n", encoding="utf-8")
+    run_cmd([str(HOST_BIN), "--file", str(f_vex), "--size", "64", "--out-ppm", str(f_ppm)], check=True)
     w, h, rgb_rr = load_ppm_rgb(f_ppm)
     assert px_rgb(rgb_rr, w, 8, 8) == (0, 0, 0), f"roundrect corner (8,8) should be outside, got {px_rgb(rgb_rr, w, 8, 8)}"
 
-    f_gvec.write_text("gvec 1\ncanvas 64 64\nfill #FFFFFF\nsquircle 0 0 64 64 32\n", encoding="utf-8")
-    run_cmd([str(HOST_BIN), "--file", str(f_gvec), "--size", "64", "--out-ppm", str(f_ppm)], check=True)
+    f_vex.write_text("vex 1\ncanvas 64 64\nfill #FFFFFF\nsquircle 0 0 64 64 32\n", encoding="utf-8")
+    run_cmd([str(HOST_BIN), "--file", str(f_vex), "--size", "64", "--out-ppm", str(f_ppm)], check=True)
     w, h, rgb_sq = load_ppm_rgb(f_ppm)
     assert px_rgb(rgb_sq, w, 8, 8) == (255, 255, 255), f"squircle corner (8,8) should be inside, got {px_rgb(rgb_sq, w, 8, 8)}"
     assert px_rgb(rgb_sq, w, 1, 1) == (0, 0, 0), "squircle outer pixel (1,1) must remain transparent"
 
     # 3b. Hard gradient stop: equal offsets 0.5 -> last stop at exact offset wins, sharp jump at x=32!
-    f_gvec.write_text(
-        "gvec 1\ncanvas 64 64\n"
+    f_vex.write_text(
+        "vex 1\ncanvas 64 64\n"
         "linear hard 0 0 64 0\n"
         "    stop 0 #FF0000\n"
         "    stop 0.5 #FF0000\n"
@@ -139,48 +139,48 @@ def step_3_positive_conformance(work: Path) -> None:
         "fill @hard\nrect 0 0 64 64\n",
         encoding="utf-8",
     )
-    run_cmd([str(HOST_BIN), "--file", str(f_gvec), "--size", "64", "--out-ppm", str(f_ppm)], check=True)
+    run_cmd([str(HOST_BIN), "--file", str(f_vex), "--size", "64", "--out-ppm", str(f_ppm)], check=True)
     w, h, rgb = load_ppm_rgb(f_ppm)
     assert px_rgb(rgb, w, 30, 32) == (255, 0, 0), f"left of hard stop should be red: {px_rgb(rgb, w, 30, 32)}"
     assert px_rgb(rgb, w, 33, 32) == (0, 0, 255), f"right of hard stop should be blue: {px_rgb(rgb, w, 33, 32)}"
 
     # 3c. Aspect-preserving centered fit (default) vs --stretch on 64x32 canvas into 64x64 target
-    f_gvec.write_text("gvec 1\ncanvas 64 32\nfill #00FF00\nrect 0 0 64 32\n", encoding="utf-8")
-    run_cmd([str(HOST_BIN), "--file", str(f_gvec), "--size", "64", "--out-ppm", str(f_ppm)], check=True)
+    f_vex.write_text("vex 1\ncanvas 64 32\nfill #00FF00\nrect 0 0 64 32\n", encoding="utf-8")
+    run_cmd([str(HOST_BIN), "--file", str(f_vex), "--size", "64", "--out-ppm", str(f_ppm)], check=True)
     w, h, rgb = load_ppm_rgb(f_ppm)
     assert px_rgb(rgb, w, 32, 4) == (0, 0, 0), "top letterbox must be empty in default uniform fit"
     assert px_rgb(rgb, w, 32, 32) == (0, 255, 0), "center must be green in uniform fit"
     assert px_rgb(rgb, w, 32, 60) == (0, 0, 0), "bottom letterbox must be empty in default uniform fit"
 
-    run_cmd([str(HOST_BIN), "--file", str(f_gvec), "--size", "64", "--stretch", "--out-ppm", str(f_ppm)], check=True)
+    run_cmd([str(HOST_BIN), "--file", str(f_vex), "--size", "64", "--stretch", "--out-ppm", str(f_ppm)], check=True)
     w, h, rgb = load_ppm_rgb(f_ppm)
     assert px_rgb(rgb, w, 32, 4) == (0, 255, 0), "top must be green under --stretch"
     assert px_rgb(rgb, w, 32, 60) == (0, 255, 0), "bottom must be green under --stretch"
 
     # 3d. Blend screen: red (#FF0000) screen green (#00FF00) -> yellow (#FFFF00)
-    f_gvec.write_text(
-        "gvec 1\ncanvas 32 32\n"
+    f_vex.write_text(
+        "vex 1\ncanvas 32 32\n"
         "fill #FF0000\nrect 0 0 32 32\n"
         "blend screen\n"
         "fill #00FF00\nrect 0 0 32 32\n",
         encoding="utf-8",
     )
-    run_cmd([str(HOST_BIN), "--file", str(f_gvec), "--size", "32", "--out-ppm", str(f_ppm)], check=True)
+    run_cmd([str(HOST_BIN), "--file", str(f_vex), "--size", "32", "--out-ppm", str(f_ppm)], check=True)
     w, h, rgb = load_ppm_rgb(f_ppm)
     assert px_rgb(rgb, w, 16, 16) == (255, 255, 0), f"screen red+green should be yellow, got {px_rgb(rgb, w, 16, 16)}"
 
     # 3e. Nested clip intersection + CRLF line endings + comments + relative path commands (m l q c a z) + negative zero
-    f_gvec.write_bytes(
+    f_vex.write_bytes(
         b"// leading comment\r\n"
-        b"gvec 1 // inline comment\r\n"
+        b"vex 1 // inline comment\r\n"
         b"canvas 64 64\r\n"
         b"clip nonzero\r\n    m 8 8\r\n    l 32 0 0 32 -32 0\r\n    z\r\nend\r\n"
         b"clip nonzero\r\n    M 24 24\r\n    L 56 24 56 56 24 56\r\n    Z\r\nend\r\n"
         b"fill #AABBCC\r\nrect -0 -0.0 64 64\r\n"
         b"unclip\r\nunclip\r\n"
     )
-    run_cmd([str(HOST_BIN), "--file", str(f_gvec), "--size", "64", "--validate-only"], check=True)
-    run_cmd([str(HOST_BIN), "--file", str(f_gvec), "--size", "64", "--out-ppm", str(f_ppm)], check=True)
+    run_cmd([str(HOST_BIN), "--file", str(f_vex), "--size", "64", "--validate-only"], check=True)
+    run_cmd([str(HOST_BIN), "--file", str(f_vex), "--size", "64", "--out-ppm", str(f_ppm)], check=True)
     w, h, rgb = load_ppm_rgb(f_ppm)
     # Intersection of [8..40]^2 and [24..56]^2 is [24..40]^2
     assert px_rgb(rgb, w, 32, 32) == (0xAA, 0xBB, 0xCC), "inside nested clip intersection must be painted"
@@ -188,8 +188,8 @@ def step_3_positive_conformance(work: Path) -> None:
     assert px_rgb(rgb, w, 48, 48) == (0, 0, 0), "outside first clip must be clipped"
 
     # 3f. Miter limit fallback to bevel + round/bevel joins + square cap + negative dash offset
-    f_gvec.write_text(
-        "gvec 1\ncanvas 64 64\n"
+    f_vex.write_text(
+        "vex 1\ncanvas 64 64\n"
         "fill none\nstroke #FFFFFF\nwidth 4\n"
         "cap square\njoin miter\nmiter 1.5\n"
         "path\n    move 8 16\n    line 56 16\n    line 8 20\nend\n"
@@ -199,28 +199,28 @@ def step_3_positive_conformance(work: Path) -> None:
         "path\n    move 8 56\n    line 32 50\n    line 56 56\nend\n",
         encoding="utf-8",
     )
-    run_cmd([str(HOST_BIN), "--file", str(f_gvec), "--size", "64", "--validate-only"], check=True)
-    r = run_cmd([str(HOST_BIN), "--file", str(f_gvec), "--size", "64"], check=True)
+    run_cmd([str(HOST_BIN), "--file", str(f_vex), "--size", "64", "--validate-only"], check=True)
+    r = run_cmd([str(HOST_BIN), "--file", str(f_vex), "--size", "64"], check=True)
     assert "OK nonzero=" in r.stdout
 
-    # 3g. Missing icon in GVP2 pack returns non-zero error
-    r = run_cmd([str(HOST_BIN), "--pack", str(ICONS_GVP), "--icon", "definitely-does-not-exist", "--size", "32"])
-    assert r.returncode != 0, "Expected non-zero exit for missing GVP2 icon"
+    # 3g. Missing icon in VPK2 pack returns non-zero error
+    r = run_cmd([str(HOST_BIN), "--pack", str(ICONS_VPK), "--icon", "definitely-does-not-exist", "--size", "32"])
+    assert r.returncode != 0, "Expected non-zero exit for missing VPK2 icon"
 
     print("      7/7 positive Spec 13 conformance checks PASSED")
 
 
 def step_4_negative_and_transactional(work: Path) -> None:
     print("[4/5] Running negative Spec 13 grammar/domain/limit & transactional rollback tests...")
-    prefix = "gvec 1\ncanvas 32 32\nfill #FF0000\nrect 0 0 32 32\n"
+    prefix = "vex 1\ncanvas 32 32\nfill #FF0000\nrect 0 0 32 32\n"
     cases: list[tuple[str, bytes]] = [
-        ("utf8_bom", b"\xEF\xBB\xBFgvec 1\ncanvas 16 16\n"),
-        ("invalid_utf8", b"gvec 1\ncanvas 16 16\n// \xff\xfe bad\n"),
-        ("bare_cr", b"gvec 1\rcanvas 16 16\n"),
-        ("wrong_version", b"gvec 2\ncanvas 16 16\n"),
-        ("missing_canvas", b"gvec 1\nrect 0 0 10 10\n"),
-        ("zero_canvas", b"gvec 1\ncanvas 0 16\n"),
-        ("oversize_canvas", b"gvec 1\ncanvas 65537 16\n"),
+        ("utf8_bom", b"\xEF\xBB\xBFvex 1\ncanvas 16 16\n"),
+        ("invalid_utf8", b"vex 1\ncanvas 16 16\n// \xff\xfe bad\n"),
+        ("bare_cr", b"vex 1\rcanvas 16 16\n"),
+        ("wrong_version", b"vex 2\ncanvas 16 16\n"),
+        ("missing_canvas", b"vex 1\nrect 0 0 10 10\n"),
+        ("zero_canvas", b"vex 1\ncanvas 0 16\n"),
+        ("oversize_canvas", b"vex 1\ncanvas 65537 16\n"),
         ("unknown_command", (prefix + "bogus_cmd 1 2 3\n").encode()),
         ("comment_mid_token", (prefix + "fill #FFFFFF//bad\n").encode()),
         ("scientific_notation", (prefix + "rect 0 0 1e2 10\n").encode()),
@@ -250,24 +250,24 @@ def step_4_negative_and_transactional(work: Path) -> None:
         ("miter_lt_1", (prefix + "miter 0.5\n").encode()),
         ("odd_dash_count", (prefix + "dash 0 4 4 4\n").encode()),
         ("nonpos_dash_len", (prefix + "dash 0 4 0\n").encode()),
-        ("unsorted_stops", b"gvec 1\ncanvas 16 16\nlinear g 0 0 16 0\nstop 0 #000000\nstop 0.8 #888888\nstop 0.4 #FFFFFF\nstop 1 #FFFFFF\nend\n"),
-        ("stops_bad_start", b"gvec 1\ncanvas 16 16\nlinear g 0 0 16 0\nstop 0.1 #000000\nstop 1 #FFFFFF\nend\n"),
-        ("stops_bad_end", b"gvec 1\ncanvas 16 16\nlinear g 0 0 16 0\nstop 0 #000000\nstop 0.9 #FFFFFF\nend\n"),
-        ("stops_too_few", b"gvec 1\ncanvas 16 16\nlinear g 0 0 16 0\nstop 0 #000000\nend\n"),
-        ("space_srgb_not_first", b"gvec 1\ncanvas 16 16\nlinear g 0 0 16 0\nstop 0 #000000\nspace srgb\nstop 1 #FFFFFF\nend\n"),
-        ("radial_zero_r", b"gvec 1\ncanvas 16 16\nradial g 8 8 0\nstop 0 #000000\nstop 1 #FFFFFF\nend\n"),
-        ("grad_inside_push", b"gvec 1\ncanvas 16 16\npush\nlinear g 0 0 16 0\nstop 0 #000000\nstop 1 #FFFFFF\nend\npop\n"),
-        ("duplicate_name", b"gvec 1\ncanvas 16 16\nlinear dup 0 0 16 0\nstop 0 #000000\nstop 1 #FFFFFF\nend\ndefine dup\nrect 0 0 4 4\nend\n"),
+        ("unsorted_stops", b"vex 1\ncanvas 16 16\nlinear g 0 0 16 0\nstop 0 #000000\nstop 0.8 #888888\nstop 0.4 #FFFFFF\nstop 1 #FFFFFF\nend\n"),
+        ("stops_bad_start", b"vex 1\ncanvas 16 16\nlinear g 0 0 16 0\nstop 0.1 #000000\nstop 1 #FFFFFF\nend\n"),
+        ("stops_bad_end", b"vex 1\ncanvas 16 16\nlinear g 0 0 16 0\nstop 0 #000000\nstop 0.9 #FFFFFF\nend\n"),
+        ("stops_too_few", b"vex 1\ncanvas 16 16\nlinear g 0 0 16 0\nstop 0 #000000\nend\n"),
+        ("space_srgb_not_first", b"vex 1\ncanvas 16 16\nlinear g 0 0 16 0\nstop 0 #000000\nspace srgb\nstop 1 #FFFFFF\nend\n"),
+        ("radial_zero_r", b"vex 1\ncanvas 16 16\nradial g 8 8 0\nstop 0 #000000\nstop 1 #FFFFFF\nend\n"),
+        ("grad_inside_push", b"vex 1\ncanvas 16 16\npush\nlinear g 0 0 16 0\nstop 0 #000000\nstop 1 #FFFFFF\nend\npop\n"),
+        ("duplicate_name", b"vex 1\ncanvas 16 16\nlinear dup 0 0 16 0\nstop 0 #000000\nstop 1 #FFFFFF\nend\ndefine dup\nrect 0 0 4 4\nend\n"),
         ("undefined_ref", (prefix + "fill @missing\n").encode()),
-        ("forward_ref", b"gvec 1\ncanvas 16 16\ndraw @later\ndefine later\nrect 0 0 8 8\nend\n"),
-        ("wrong_ref_kind", b"gvec 1\ncanvas 16 16\nlinear g 0 0 16 0\nstop 0 #000000\nstop 1 #FFFFFF\nend\ndraw @g\n"),
-        ("self_recursion", b"gvec 1\ncanvas 16 16\ndefine loop\n    draw @loop\nend\n"),
+        ("forward_ref", b"vex 1\ncanvas 16 16\ndraw @later\ndefine later\nrect 0 0 8 8\nend\n"),
+        ("wrong_ref_kind", b"vex 1\ncanvas 16 16\nlinear g 0 0 16 0\nstop 0 #000000\nstop 1 #FFFFFF\nend\ndraw @g\n"),
+        ("self_recursion", b"vex 1\ncanvas 16 16\ndefine loop\n    draw @loop\nend\n"),
         ("nesting_depth_33", (prefix + ("push\n" * 33) + ("pop\n" * 33)).encode()),
         ("mask_missing_content", (prefix + "mask 0 0 16 16\nrect 0 0 8 8\nend\n").encode()),
         ("blur_exceeds_128", (prefix + "scale 10 10\nblur 20\nrect 0 0 2 2\n").encode()),
     ]
 
-    f_neg = work / "neg.gvec"
+    f_neg = work / "neg.vex"
     for name, payload in cases:
         f_neg.write_bytes(payload)
         # 1. Check validate() rejects (note: blur_exceeds_128 is a device-scale render limit)
@@ -286,10 +286,10 @@ def step_4_negative_and_transactional(work: Path) -> None:
     print(f"      {len(cases)}/{len(cases)} negative grammar/domain/limit & transactional rollback tests PASSED (0 surface bytes modified)")
 
 
-def parse_gvp2_entries(gvp_path: Path) -> list[tuple[str, int, int, int]]:
-    data = gvp_path.read_bytes()
+def parse_vpk2_entries(vpk_path: Path) -> list[tuple[str, int, int, int]]:
+    data = vpk_path.read_bytes()
     magic, ver, flags, count, soff, slen, poff, tbytes, crc = struct.unpack_from("<4sHHIIIIII", data, 0)
-    assert magic == b"GVP2" and ver == 1
+    assert magic == b"VPK2" and ver == 1
     out = []
     for i in range(count):
         noff, nlen, kind, eflags, p_off, p_len, raw_len, nominal, res = struct.unpack_from(
@@ -301,8 +301,8 @@ def parse_gvp2_entries(gvp_path: Path) -> list[tuple[str, int, int, int]]:
 
 
 def step_5_full_icon_corpus(work: Path) -> None:
-    entries = parse_gvp2_entries(ICONS_GVP)
-    assert len(entries) >= 90, f"Expected >= 90 icons in {ICONS_GVP}, got {len(entries)}"
+    entries = parse_vpk2_entries(ICONS_VPK)
+    assert len(entries) >= 90, f"Expected >= 90 icons in {ICONS_VPK}, got {len(entries)}"
     sym_cnt = sum(1 for _, _, f, _ in entries if f & 1)
     col_cnt = sum(1 for _, _, f, _ in entries if f & 2)
     def_cnt = sum(1 for _, k, _, _ in entries if k == 3)
@@ -312,19 +312,19 @@ def step_5_full_icon_corpus(work: Path) -> None:
         f"({sym_cnt} symbolic + {col_cnt} color; {raw_cnt} raw + {def_cnt} deflate) at 16px, 32px, 64px..."
     )
 
-    # Validate all raw .gvec source files present under assets/rayquaza/icons/src/
-    src_files = sorted(ICONS_SRC.rglob("*.gvec"))
+    # Validate all raw .vex source files present under assets/emerald/icons/src/
+    src_files = sorted(ICONS_SRC.rglob("*.vex"))
     for src_path in src_files:
         rv = run_cmd([str(HOST_BIN), "--file", str(src_path), "--validate-only"])
         if rv.returncode != 0:
             raise AssertionError(f"vector.validate failed on {src_path}: {rv.stdout} {rv.stderr}")
 
-    # Render EVERY SINGLE ONE of the icons in icons.gvp at 16px, 32px, and 64px!
+    # Render EVERY SINGLE ONE of the icons in icons.vpk at 16px, 32px, and 64px!
     total_renders = 0
     for sz in (16, 32, 64):
         for name, kind, eflags, nominal in entries:
             tint = "FF3689E6" if (eflags & 1) else "FF000000"
-            r = run_cmd([str(HOST_BIN), "--pack", str(ICONS_GVP), "--icon", name, "--size", str(sz), "--tint", tint])
+            r = run_cmd([str(HOST_BIN), "--pack", str(ICONS_VPK), "--icon", name, "--size", str(sz), "--tint", tint])
             if r.returncode != 0:
                 raise AssertionError(f"Render failed for {name}@{sz}px (kind={kind}): rc={r.returncode} out={r.stdout!r}")
             if not r.stdout.startswith("OK nonzero="):
@@ -335,36 +335,36 @@ def step_5_full_icon_corpus(work: Path) -> None:
             total_renders += 1
 
     print(
-        f"      {len(src_files)}/{len(src_files)} .gvec sources validated; "
-        f"{len(entries)}/{len(entries)} GVP2 icons rendered at 16px/32px/64px "
+        f"      {len(src_files)}/{len(src_files)} .vex sources validated; "
+        f"{len(entries)}/{len(entries)} VPK2 icons rendered at 16px/32px/64px "
         f"({total_renders}/{total_renders} non-empty renders, {sym_cnt} symbolic tinted + {col_cnt} full-color)"
     )
 
-    # If icons.gvp had no compressed kind=3 entries, also test a compressed pack explicitly
+    # If icons.vpk had no compressed kind=3 entries, also test a compressed pack explicitly
     if def_cnt == 0:
-        comp_gvp = work / "icons_compressed.gvp"
-        run_cmd([str(ROOT / "build" / "gvec-tool"), "pack", "--no-core", "--out", str(comp_gvp)], check=True)
-        comp_entries = parse_gvp2_entries(comp_gvp)
+        comp_vpk = work / "icons_compressed.vpk"
+        run_cmd([str(ROOT / "build" / "vex-tool"), "pack", "--no-core", "--out", str(comp_vpk)], check=True)
+        comp_entries = parse_vpk2_entries(comp_vpk)
         deflated = [name for name, kind, _, _ in comp_entries if kind == 3]
-        assert len(deflated) > 0, "Expected compressed kind=3 entries in compressed GVP2 pack"
+        assert len(deflated) > 0, "Expected compressed kind=3 entries in compressed VPK2 pack"
         for name in deflated:
-            r = run_cmd([str(HOST_BIN), "--pack", str(comp_gvp), "--icon", name, "--size", "32", "--tint", "FF3689E6"])
+            r = run_cmd([str(HOST_BIN), "--pack", str(comp_vpk), "--icon", name, "--size", "32", "--tint", "FF3689E6"])
             if r.returncode != 0:
                 raise AssertionError(f"Compressed kind=3 render failed for {name}: rc={r.returncode} out={r.stdout!r}")
             nz = int(r.stdout.split("=", 1)[1].strip())
             assert nz > 0, f"Compressed kind=3 icon {name} rendered 0 pixels!"
-        print(f"      Compressed GVP2 (kind=3 RFC1951 deflate): {len(deflated)}/{len(deflated)} compressed icons inflated & rendered cleanly!")
+        print(f"      Compressed VPK2 (kind=3 RFC1951 deflate): {len(deflated)}/{len(deflated)} compressed icons inflated & rendered cleanly!")
 
 
 def main() -> int:
-    work = Path(tempfile.mkdtemp(prefix="gvec_test_", dir=str(TMP_ROOT)))
+    work = Path(tempfile.mkdtemp(prefix="vex_test_", dir=str(TMP_ROOT)))
     try:
         step_1_contracts_and_builds(work)
         step_2_builtin_tests()
         step_3_positive_conformance(work)
         step_4_negative_and_transactional(work)
         step_5_full_icon_corpus(work)
-        print("\n=== ALL GVEC v1 CONFORMANCE, TRANSACTIONAL & FULL ICON CORPUS TESTS PASSED ===")
+        print("\n=== ALL VEX v1 CONFORMANCE, TRANSACTIONAL & FULL ICON CORPUS TESTS PASSED ===")
         return 0
     finally:
         shutil.rmtree(work, ignore_errors=True)

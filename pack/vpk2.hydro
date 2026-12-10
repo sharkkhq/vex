@@ -1,24 +1,24 @@
-// user/gvec/pack/gvp2.hydro — Native Freestanding Dual-Arch GVP2 Icon Pack Compiler & Verifier
-// Spec: docs/spec/13-gvec-vector-format.md (byte-for-byte compatible with vector.pack_find & mkicons.py)
+// user/vex/pack/vpk2.hydro — Native Freestanding Dual-Arch VPK2 Icon Pack Compiler & Verifier
+// Spec: docs/spec/13-vex-vector-format.md (byte-for-byte compatible with vector.pack_find)
 // Zero libc, zero global mutable state, zero FP/SIMD (--no-simd).
-// Compiled by: hydro compile -t portable -I . user/gvec/pack/gvp2.hydro -o user/gvec/pack/gvp2.asm
+// Compiled by: hydro compile -t portable -I . user/vex/pack/vpk2.hydro -o user/vex/pack/vpk2.asm
 
 import "std/hash/crc32c.asm" as crc32c
 import "std/compress/deflate.asm" as deflate
 import "std/toml.asm" as toml
-import "user/gvec/vector.asm" as vec
+import "user/vex/vector.asm" as vec
 
 // ============================================================================
-// Normative GVP2 Binary Format Constants
+// Normative VPK2 Binary Format Constants
 // ============================================================================
 
-export const GVP2_MAGIC: u32                 = 0x32505647 // "GVP2" little-endian
-export const GVP2_VERSION: u16               = 1
-export const GVP2_HEADER_SIZE: u64           = 32
-export const GVP2_ENTRY_SIZE: u64            = 24
+export const VPK2_MAGIC: u32                 = 0x324B5056 // "VPK2" little-endian
+export const VPK2_VERSION: u16               = 1
+export const VPK2_HEADER_SIZE: u64           = 32
+export const VPK2_ENTRY_SIZE: u64            = 24
 
-export const KIND_RAW_GVEC: u8               = 1
-export const KIND_DEFLATE_GVEC: u8           = 3
+export const KIND_RAW_VEX: u8                = 1
+export const KIND_DEFLATE_VEX: u8            = 3
 
 export const FLAG_SYMBOLIC: u8               = 1
 export const FLAG_COLOR: u8                  = 2
@@ -43,7 +43,7 @@ export const ERR_BAD_CRC: u64                = 6
 export const ERR_UNSORTED: u64               = 7
 export const ERR_BAD_ENTRY: u64              = 8
 export const ERR_BAD_DEFLATE: u64            = 9
-export const ERR_BAD_GVEC: u64               = 10
+export const ERR_BAD_VEX: u64                = 10
 export const ERR_BAD_TOML: u64               = 11
 export const ERR_BAD_ALIAS: u64              = 12
 export const ERR_DUPLICATE_NAME: u64         = 13
@@ -56,8 +56,8 @@ export const ERR_LIMIT: u64                  = 17
 // Normative Binary & API Structs (Exact Layout Proofs)
 // ============================================================================
 
-export struct Gvp2Header
-    magic:        u32 // +0  "GVP2" (0x32505647 LE)
+export struct Vpk2Header
+    magic:        u32 // +0  "VPK2" (0x324B5056 LE)
     version:      u16 // +4  1
     flags:        u16 // +6  0
     entry_count:  u32 // +8  N
@@ -67,38 +67,38 @@ export struct Gvp2Header
     total_bytes:  u32 // +24 total archive size in bytes
     crc32c:       u32 // +28 Castagnoli CRC32C over entire file with [28..32) = 0
 end
-const assert(sizeof(Gvp2Header) == 32)
-const assert(offsetof(Gvp2Header, magic) == 0)
-const assert(offsetof(Gvp2Header, version) == 4)
-const assert(offsetof(Gvp2Header, flags) == 6)
-const assert(offsetof(Gvp2Header, entry_count) == 8)
-const assert(offsetof(Gvp2Header, strings_off) == 12)
-const assert(offsetof(Gvp2Header, strings_len) == 16)
-const assert(offsetof(Gvp2Header, payloads_off) == 20)
-const assert(offsetof(Gvp2Header, total_bytes) == 24)
-const assert(offsetof(Gvp2Header, crc32c) == 28)
+const assert(sizeof(Vpk2Header) == 32)
+const assert(offsetof(Vpk2Header, magic) == 0)
+const assert(offsetof(Vpk2Header, version) == 4)
+const assert(offsetof(Vpk2Header, flags) == 6)
+const assert(offsetof(Vpk2Header, entry_count) == 8)
+const assert(offsetof(Vpk2Header, strings_off) == 12)
+const assert(offsetof(Vpk2Header, strings_len) == 16)
+const assert(offsetof(Vpk2Header, payloads_off) == 20)
+const assert(offsetof(Vpk2Header, total_bytes) == 24)
+const assert(offsetof(Vpk2Header, crc32c) == 28)
 
-export struct Gvp2Entry
+export struct Vpk2Entry
     name_off:     u32 // +0  offset relative to strings_off
     name_len:     u16 // +4  ASCII byte length (NUL-terminated in table)
-    kind:         u8  // +6  1 = raw .gvec, 3 = raw RFC1951 deflate .gvec
+    kind:         u8  // +6  1 = raw .vex, 3 = raw RFC1951 deflate .vex
     flags:        u8  // +7  1 = symbolic, 2 = color
     payload_off:  u32 // +8  4-byte aligned offset relative to payloads_off
     payload_len:  u32 // +12 stored byte length
-    raw_len:      u32 // +16 uncompressed UTF-8 .gvec byte length
+    raw_len:      u32 // +16 uncompressed UTF-8 .vex byte length
     nominal_size: u16 // +20 authored nominal canvas size (1..65535)
     reserved:     u16 // +22 0
 end
-const assert(sizeof(Gvp2Entry) == 24)
-const assert(offsetof(Gvp2Entry, name_off) == 0)
-const assert(offsetof(Gvp2Entry, name_len) == 4)
-const assert(offsetof(Gvp2Entry, kind) == 6)
-const assert(offsetof(Gvp2Entry, flags) == 7)
-const assert(offsetof(Gvp2Entry, payload_off) == 8)
-const assert(offsetof(Gvp2Entry, payload_len) == 12)
-const assert(offsetof(Gvp2Entry, raw_len) == 16)
-const assert(offsetof(Gvp2Entry, nominal_size) == 20)
-const assert(offsetof(Gvp2Entry, reserved) == 22)
+const assert(sizeof(Vpk2Entry) == 24)
+const assert(offsetof(Vpk2Entry, name_off) == 0)
+const assert(offsetof(Vpk2Entry, name_len) == 4)
+const assert(offsetof(Vpk2Entry, kind) == 6)
+const assert(offsetof(Vpk2Entry, flags) == 7)
+const assert(offsetof(Vpk2Entry, payload_off) == 8)
+const assert(offsetof(Vpk2Entry, payload_len) == 12)
+const assert(offsetof(Vpk2Entry, raw_len) == 16)
+const assert(offsetof(Vpk2Entry, nominal_size) == 20)
+const assert(offsetof(Vpk2Entry, reserved) == 22)
 
 export struct IconInput
     name_ptr: *const u8 // +0
@@ -122,7 +122,7 @@ export struct NameSlice
 end
 const assert(sizeof(NameSlice) == 16)
 
-export struct Gvp2Stats
+export struct Vpk2Stats
     entry_count:      u32 // +0
     unique_payloads:  u32 // +4
     alias_count:      u32 // +8
@@ -138,7 +138,7 @@ export struct Gvp2Stats
     failed_index:     u32 // +56
     reserved:         u32 // +60
 end
-const assert(sizeof(Gvp2Stats) == 64)
+const assert(sizeof(Vpk2Stats) == 64)
 
 export struct PackParams
     items:              *const IconInput // +0
@@ -154,7 +154,7 @@ export struct PackParams
     out_len:            *u64             // +64
     scratch:            *u8              // +72
     scratch_cap:        u64              // +80
-    out_stats:          *Gvp2Stats       // +88 (nullable)
+    out_stats:          *Vpk2Stats       // +88 (nullable)
 end
 const assert(sizeof(PackParams) == 96)
 
@@ -405,11 +405,11 @@ region text
     end
 
     // ========================================================================
-    // Castagnoli CRC32C Over GVP2 (Zero Input Mutation — RO-VmObj Safe!)
+    // Castagnoli CRC32C Over VPK2 (Zero Input Mutation — RO-VmObj Safe!)
     // ========================================================================
 
-    export function compute_gvp2_crc32c(pack_ptr: *const u8, pack_len: u64): u32
-        if pack_ptr == nil or pack_len < GVP2_HEADER_SIZE then return 0 end
+    export function compute_vpk2_crc32c(pack_ptr: *const u8, pack_len: u64): u32
+        if pack_ptr == nil or pack_len < VPK2_HEADER_SIZE then return 0 end
         local zeros: [4]u8
         zeros[0] = 0
         zeros[1] = 0
@@ -424,7 +424,7 @@ region text
     end
 
     // ========================================================================
-    // GVP2 Archive Verifier (CRC32C + Sort Order + Deflate + Real vector.validate)
+    // VPK2 Archive Verifier (CRC32C + Sort Order + Deflate + Real vector.validate)
     // ========================================================================
 
     function hash_payload_key(kind: u8, p_off: u32, p_len: u32): u64
@@ -434,18 +434,18 @@ region text
         return k ^ (k >> 31)
     end
 
-    export function verify_gvp2(pack_ptr: *const u8, pack_len: u64, scratch: *u8, scratch_cap: u64, out_stats: *Gvp2Stats): u64
+    export function verify_vpk2(pack_ptr: *const u8, pack_len: u64, scratch: *u8, scratch_cap: u64, out_stats: *Vpk2Stats): u64
         if out_stats ~= nil then
-            zero_bytes(out_stats as *u8, sizeof(Gvp2Stats) as u64)
+            zero_bytes(out_stats as *u8, sizeof(Vpk2Stats) as u64)
         end
         if pack_ptr == nil or scratch == nil then return ERR_INVALID_ARG end
-        if pack_len < GVP2_HEADER_SIZE then return ERR_TRUNCATED end
+        if pack_len < VPK2_HEADER_SIZE then return ERR_TRUNCATED end
         if pack_len > MAX_PACK_BYTES then return ERR_LIMIT end
 
         local magic: u32 = rd_u32(&pack_ptr[0])
-        if magic ~= GVP2_MAGIC then return ERR_BAD_MAGIC end
+        if magic ~= VPK2_MAGIC then return ERR_BAD_MAGIC end
         local version: u16 = rd_u16(&pack_ptr[4])
-        if version ~= GVP2_VERSION then return ERR_BAD_VERSION end
+        if version ~= VPK2_VERSION then return ERR_BAD_VERSION end
         local hflags: u16 = rd_u16(&pack_ptr[6])
         if hflags ~= 0 then return ERR_BAD_HEADER end
 
@@ -459,7 +459,7 @@ region text
         if (total_bytes as u64) ~= pack_len then return ERR_BAD_HEADER end
         if count > MAX_ENTRIES then return ERR_LIMIT end
 
-        local expected_str_off: u64 = GVP2_HEADER_SIZE + (count as u64) * GVP2_ENTRY_SIZE
+        local expected_str_off: u64 = VPK2_HEADER_SIZE + (count as u64) * VPK2_ENTRY_SIZE
         if (strings_off as u64) ~= expected_str_off then return ERR_BAD_HEADER end
         if (payloads_off & 3) ~= 0 then return ERR_BAD_HEADER end
 
@@ -467,7 +467,7 @@ region text
         if str_end < (strings_off as u64) or str_end > (payloads_off as u64) then return ERR_BAD_HEADER end
         if (payloads_off as u64) > (total_bytes as u64) then return ERR_BAD_HEADER end
 
-        local calc_crc: u32 = compute_gvp2_crc32c(pack_ptr, pack_len)
+        local calc_crc: u32 = compute_vpk2_crc32c(pack_ptr, pack_len)
         if calc_crc ~= stored_crc then return ERR_BAD_CRC end
 
         // Carve scratch: deflate_scratch (8 KiB) + inflate_buf (256 KiB) + validated payload hash table
@@ -494,7 +494,7 @@ region text
 
         local i: u32 = 0
         while i < count do
-            local ep: *const u8 = &pack_ptr[GVP2_HEADER_SIZE + (i as u64) * GVP2_ENTRY_SIZE]
+            local ep: *const u8 = &pack_ptr[VPK2_HEADER_SIZE + (i as u64) * VPK2_ENTRY_SIZE]
             local name_off: u32 = rd_u32(&ep[0])
             local name_len: u16 = rd_u16(&ep[4])
             local kind: u8 = ep[6]
@@ -562,9 +562,9 @@ region text
                 return ERR_BAD_ENTRY
             end
 
-            if kind == KIND_DEFLATE_GVEC then
+            if kind == KIND_DEFLATE_VEX then
                 comp_count += 1
-            elseif kind ~= KIND_RAW_GVEC then
+            elseif kind ~= KIND_RAW_VEX then
                 if out_stats ~= nil then out_stats.failed_index = i end
                 return ERR_BAD_ENTRY
             end
@@ -587,36 +587,36 @@ region text
 
             if not found then
                 local pay_ptr: *const u8 = &pack_ptr[pay_start]
-                local gvec_ptr: *const u8 = pay_ptr
-                local gvec_len: u64 = raw_len as u64
+                local vex_ptr: *const u8 = pay_ptr
+                local vex_len: u64 = raw_len as u64
 
-                if kind == KIND_RAW_GVEC then
+                if kind == KIND_RAW_VEX then
                     if p_len ~= raw_len then
                         if out_stats ~= nil then out_stats.failed_index = i end
                         return ERR_BAD_ENTRY
                     end
                 else
-                    if gvec_len == 0 or gvec_len > MAX_SOURCE_BYTES then
+                    if vex_len == 0 or vex_len > MAX_SOURCE_BYTES then
                         if out_stats ~= nil then out_stats.failed_index = i end
                         return ERR_BAD_DEFLATE
                     end
                     local inf_len, inf_ok = deflate.decompress(pay_ptr, p_len as usize, inf_buf, MAX_SOURCE_BYTES as usize, def_scratch)
-                    if not inf_ok or (inf_len as u64) ~= gvec_len then
+                    if not inf_ok or (inf_len as u64) ~= vex_len then
                         if out_stats ~= nil then out_stats.failed_index = i end
                         return ERR_BAD_DEFLATE
                     end
-                    gvec_ptr = inf_buf
+                    vex_ptr = inf_buf
                 end
 
                 local diag: vec.Diagnostic
-                local verr: u64 = vec.validate(gvec_ptr, gvec_len, &diag)
+                local verr: u64 = vec.validate(vex_ptr, vex_len, &diag)
                 if verr ~= vec.ERR_OK then
                     if out_stats ~= nil then
                         out_stats.diag_line = diag.line
                         out_stats.diag_col = diag.column
                         out_stats.failed_index = i
                     end
-                    return ERR_BAD_GVEC
+                    return ERR_BAD_VEX
                 end
 
                 ht[slot_idx].payload_off = p_off
@@ -625,7 +625,7 @@ region text
                 ht[slot_idx].kind = kind
                 ht[slot_idx].used = 1
                 unique_payloads += 1
-                unique_raw_bytes += gvec_len
+                unique_raw_bytes += vex_len
             end
 
             i += 1
@@ -866,13 +866,13 @@ region text
     end
 
     // ========================================================================
-    // GVP2 Compiler (Validate + Inspect + Alias Resolve + Deduplicate + Deflate + CRC32C + Self-Verify)
+    // VPK2 Compiler (Validate + Inspect + Alias Resolve + Deduplicate + Deflate + CRC32C + Self-Verify)
     // ========================================================================
 
-    export function pack_gvp2(params: *PackParams): u64
+    export function pack_vpk2(params: *PackParams): u64
         if params == nil then return ERR_INVALID_ARG end
         if params.out_stats ~= nil then
-            zero_bytes(params.out_stats as *u8, sizeof(Gvp2Stats) as u64)
+            zero_bytes(params.out_stats as *u8, sizeof(Vpk2Stats) as u64)
         end
         if params.out_len ~= nil then
             params.out_len[0] = 0
@@ -887,7 +887,7 @@ region text
         local arena: ScratchArena
         arena_init(&arena, params.scratch, params.scratch_cap)
 
-        // 1. Validate & inspect every canonical .gvec icon using REAL vector.validate + vector.inspect
+        // 1. Validate & inspect every canonical .vex icon using REAL vector.validate + vector.inspect
         local item_count: u32 = params.item_count
         local canon_ht_cap: u32 = next_pow2_u32(item_count * 2 + 16)
         local canon_ht_mask: u32 = canon_ht_cap - 1
@@ -908,7 +908,7 @@ region text
             end
             if inp.data_ptr == nil or inp.data_len == 0 or (inp.data_len as u64) > MAX_SOURCE_BYTES then
                 if params.out_stats ~= nil then params.out_stats.failed_index = i end
-                return ERR_BAD_GVEC
+                return ERR_BAD_VEX
             end
 
             local nh: u64 = fnv1a_64(inp.name_ptr, inp.name_len as u64)
@@ -925,7 +925,7 @@ region text
                     params.out_stats.diag_col = diag.column
                     params.out_stats.failed_index = i
                 end
-                return ERR_BAD_GVEC
+                return ERR_BAD_VEX
             end
 
             local rspec: vec.RenderSpec = {
@@ -942,7 +942,7 @@ region text
                     params.out_stats.diag_col = diag.column
                     params.out_stats.failed_index = i
                 end
-                return ERR_BAD_GVEC
+                return ERR_BAD_VEX
             end
 
             local max_q16: i64 = info.canvas_w_q16
@@ -1191,7 +1191,7 @@ region text
             strings_len += (records[l_i].name_len as u64) + 1
             l_i += 1
         end
-        local strings_off: u64 = GVP2_HEADER_SIZE + (rec_count as u64) * GVP2_ENTRY_SIZE
+        local strings_off: u64 = VPK2_HEADER_SIZE + (rec_count as u64) * VPK2_ENTRY_SIZE
         local strings_pad: u64 = (4 - (strings_len & 3)) & 3
         local payloads_off: u64 = strings_off + strings_len + strings_pad
         if payloads_off > params.out_cap then return ERR_BUFFER_TOO_SMALL end
@@ -1235,7 +1235,7 @@ region text
             // Content-addressed deduplication (FNV-1a hash + exact byte-for-byte comparison)
             local dslot: u32 = (rec.content_hash as u32) & dedup_mask
             local found_dup: bool = false
-            local e_kind: u8 = KIND_RAW_GVEC
+            local e_kind: u8 = KIND_RAW_VEX
             local e_pay_off: u32 = 0
             local e_pay_len: u32 = 0
 
@@ -1257,13 +1257,13 @@ region text
                 unique_raw_bytes += rec.data_len as u64
                 local pay_src: *const u8 = rec.data_ptr
                 local pay_len: u32 = rec.data_len
-                e_kind = KIND_RAW_GVEC
+                e_kind = KIND_RAW_VEX
 
                 if params.compress_threshold ~= COMPRESS_NONE and rec.data_len > params.compress_threshold then
                     local comp_len_u, comp_ok = deflate.compress(rec.data_ptr, rec.data_len as usize, def_tmp, rec.data_len as usize, def_scratch)
                     local comp_len: u64 = comp_len_u as u64
                     if comp_ok and comp_len > 0 and comp_len < (rec.data_len as u64) then
-                        e_kind = KIND_DEFLATE_GVEC
+                        e_kind = KIND_DEFLATE_VEX
                         pay_src = def_tmp
                         pay_len = comp_len as u32
                         comp_count += 1
@@ -1297,8 +1297,8 @@ region text
                 unique_payloads += 1
             end
 
-            // Emit 24-byte Gvp2Entry
-            local ep: *u8 = &params.out_buf[GVP2_HEADER_SIZE + (r_i as u64) * GVP2_ENTRY_SIZE]
+            // Emit 24-byte Vpk2Entry
+            local ep: *u8 = &params.out_buf[VPK2_HEADER_SIZE + (r_i as u64) * VPK2_ENTRY_SIZE]
             wr_u32(&ep[0], name_off)
             wr_u16(&ep[4], rec.name_len as u16)
             ep[6] = e_kind
@@ -1327,9 +1327,9 @@ region text
         local total_bytes: u64 = payloads_off + cur_pay_off
         if total_bytes > MAX_PACK_BYTES then return ERR_LIMIT end
 
-        // 7. Write 32-byte Gvp2Header with crc32c=0, then compute & patch Castagnoli CRC32C
-        wr_u32(&params.out_buf[0], GVP2_MAGIC)
-        wr_u16(&params.out_buf[4], GVP2_VERSION)
+        // 7. Write 32-byte Vpk2Header with crc32c=0, then compute & patch Castagnoli CRC32C
+        wr_u32(&params.out_buf[0], VPK2_MAGIC)
+        wr_u16(&params.out_buf[4], VPK2_VERSION)
         wr_u16(&params.out_buf[6], 0)
         wr_u32(&params.out_buf[8], rec_count)
         wr_u32(&params.out_buf[12], strings_off as u32)
@@ -1341,9 +1341,9 @@ region text
         local pack_crc: u32 = crc32c.hash(params.out_buf, total_bytes as usize)
         wr_u32(&params.out_buf[28], pack_crc)
 
-        // 8. Self-verify emitted pack end-to-end via verify_gvp2 (reuses scratch cleanly!)
-        local vstats: Gvp2Stats
-        local verr: u64 = verify_gvp2(params.out_buf, total_bytes, params.scratch, params.scratch_cap, &vstats)
+        // 8. Self-verify emitted pack end-to-end via verify_vpk2 (reuses scratch cleanly!)
+        local vstats: Vpk2Stats
+        local verr: u64 = verify_vpk2(params.out_buf, total_bytes, params.scratch, params.scratch_cap, &vstats)
         if verr ~= OK then
             if params.out_stats ~= nil then
                 params.out_stats.diag_line = vstats.diag_line

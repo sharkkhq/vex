@@ -1,6 +1,6 @@
-// user/gvec/vector_parse.asm — Strict GVEC v1 Parser, Validator & Document Executor
+// user/vex/vector_parse.asm — Strict VEX v1 Parser, Validator & Document Executor
 // Dependencies: std/enc/codec.asm, std/gfx/png.asm, user/lib/gfx/math.asm, user/lib/gfx/color.asm,
-//               user/gvec/vector_rast.asm
+//               user/vex/vector_rast.asm
 // Pure dual-arch (`sysv_x64` + `aapcs64`), 100% PIC, pure integer (`--no-simd`), 0 bytes emitted on import.
 // Regions: rodata, text
 
@@ -8,7 +8,7 @@ import "std/enc/codec.asm" as codec
 import "std/gfx/png.asm" as png
 import "user/lib/gfx/math.asm" as math
 import "user/lib/gfx/color.asm" as color
-import "user/gvec/vector_rast.asm" as rast
+import "user/vex/vector_rast.asm" as rast
 
 // ============================================================================
 // Constants & Internal Lexer Structs
@@ -32,7 +32,7 @@ SK_NORMAL      = 0
 SK_OPAQUE      = 1
 
 // Internal mirrors of vector.DocumentInfo (48 B) and vector.FrameTiming (16 B).
-// Exact offset parity is compile-time asserted in user/gvec/vector.asm.
+// Exact offset parity is compile-time asserted in user/vex/vector.asm.
 struct DocMeta, layout=c
     canvas_w_q16:      i64  // +0
     canvas_h_q16:      i64  // +8
@@ -335,7 +335,7 @@ end
 // ============================================================================
 
 region rodata, align=8
-kw_gvec:        byte "gvec"
+kw_vex:         byte "vex"
 kw_1:           byte "1"
 kw_canvas:      byte "canvas"
 kw_end:         byte "end"
@@ -3348,7 +3348,7 @@ _get_ctm_ptr:
     end
 
 // ============================================================================
-// Iterative GVEC v1 Command Stream Parser & Executor (Zero Recursion!)
+// Iterative VEX v1 Command Stream Parser & Executor (Zero Recursion!)
 // ============================================================================
 
 // parse_stream(ctx: *RenderCtx, blocks: *BlockFrame) -> ok: u64
@@ -6844,7 +6844,7 @@ parse_stream:
 // ============================================================================
 
 // parse_document(ctx: *RenderCtx, blocks: *BlockFrame) -> ok: u64
-// Validates UTF-8/CRLF, parses `gvec 1` and `canvas W H`, sets up base_ctm, runs parse_stream.
+// Validates UTF-8/CRLF, parses `vex 1` and `canvas W H`, sets up base_ctm, runs parse_stream.
 parse_document:
     do
         let ctx_in @ abi.arg0, blks_in @ abi.arg1
@@ -6871,7 +6871,7 @@ parse_document:
             mem32[ctx + rast.RenderCtx.line] = t0:32
             mem32[ctx + rast.RenderCtx.col] = t0:32
 
-            // 2. First logical line MUST be `gvec 1`
+            // 2. First logical line MUST be `vex 1`
             a0 := ctx
             addr_stack @a1, frame.ls
             invoke lex_next_line
@@ -6887,8 +6887,8 @@ parse_document:
             invoke lex_next_tok
             a0 = mem64[stack + frame.tok + TokenSpan.ptr]
             a1:32 = mem32[stack + frame.tok + TokenSpan.len]
-            addr @a2, kw_gvec
-            a3 = 4
+            addr @a2, kw_vex
+            a3 = 3
             invoke tok_eq
             if r0 == 0 then
                 a0 := ctx
@@ -7739,7 +7739,7 @@ _parse_frame_delay_arg:
 
 // scan_doc_meta(ctx: *RenderCtx, out_info: *DocMeta, delays_out: *u32) -> ok: u64
 // Lightweight O(N) single-pass scanner for `inspect`, `frame_at`, and `render_at` pre-pass.
-// Validates UTF-8/CRLF, `gvec 1`, `canvas W H`, top-level `hotspot`/`loop`/`duration`,
+// Validates UTF-8/CRLF, `vex 1`, `canvas W H`, top-level `hotspot`/`loop`/`duration`,
 // all `frame DELAY_MS ... end` blocks, balanced block nesting, and detects `*_to` commands.
 scan_doc_meta:
     do
@@ -7781,7 +7781,7 @@ scan_doc_meta:
             mem32[ctx + rast.RenderCtx.line] = t0:32
             mem32[ctx + rast.RenderCtx.col] = t0:32
 
-            // 2. First logical line MUST be `gvec 1`
+            // 2. First logical line MUST be `vex 1`
             a0 := ctx
             addr_stack @a1, frame.ls
             invoke lex_next_line
@@ -7793,8 +7793,8 @@ scan_doc_meta:
             invoke lex_next_tok
             a0 = mem64[stack + frame.tok + TokenSpan.ptr]
             a1:32 = mem32[stack + frame.tok + TokenSpan.len]
-            addr @a2, kw_gvec
-            a3 = 4
+            addr @a2, kw_vex
+            a3 = 3
             invoke tok_eq
             if r0 == 0 then
                 goto .err_syn
