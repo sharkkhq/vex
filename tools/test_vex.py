@@ -24,7 +24,35 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-KYOGRE = ROOT / ".kyogre-pinned" / "kyogre"
+
+
+def _find_sapphire() -> Path:
+    for var in ("SAPPHIRE", "KYOGRE"):
+        override = os.environ.get(var, "").strip()
+        if override:
+            p = Path(override).expanduser()
+            if p.is_file():
+                return p
+            found = shutil.which(override)
+            if found:
+                return Path(found)
+    for cand in (
+        ROOT.parent / "sapphire" / "sapphire",
+        ROOT.parent / "kyogre" / "sapphire",
+        Path.home() / "projects" / "sapphire" / "sapphire",
+        Path.home() / "Projects" / "sapphire" / "sapphire",
+        Path.home() / "projects" / "kyogre" / "sapphire",
+        Path.home() / "Projects" / "kyogre" / "sapphire",
+    ):
+        if cand.is_file() and os.access(cand, os.X_OK):
+            return cand
+    found = shutil.which("sapphire")
+    if found:
+        return Path(found)
+    raise FileNotFoundError("Could not locate `sapphire` binary; set SAPPHIRE=/path/to/sapphire")
+
+
+KYOGRE = _find_sapphire()
 HOST_BIN = ROOT / "build" / "vector_host_test"
 HOST_SRC = ROOT / "user" / "vex" / "tests" / "vector_host_test.asm"
 ICONS_VPK = ROOT / "assets" / "emerald" / "icons" / "icons.vpk"
