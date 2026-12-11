@@ -594,18 +594,19 @@ lex_next_tok:
         t0 += 1
         mem32[out + TokenSpan.col] = t0:32
 
-        t0 := cur                               // start offset
         while cur <u t1 do
-            r0 = mem8[ptr + cur]
-            if r0 == 32 then
+            t0 = mem8[ptr + cur]
+            if t0 == 32 then
                 goto .tok_end
-            elseif r0 == 9 then
+            elseif t0 == 9 then
                 goto .tok_end
             end
             cur += 1
         end
     .tok_end:
         mem64[ls + LineScanner.cur_pos] = cur
+        t0 = mem32[out + TokenSpan.col]
+        t0 -= 1
         cur -= t0
         mem32[out + TokenSpan.len] = cur:32
         r0 = 1
