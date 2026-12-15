@@ -632,7 +632,7 @@ end
 contract paint_shape
     inputs    abi.arg0
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_max 3072
     stack_net 0
 end

@@ -161,7 +161,7 @@ end
 contract cmd_pack
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile_gp, abi.farg0, abi.farg1, flags
     stack_net 0
 end
 contract cmd_verify
@@ -192,7 +192,7 @@ end
 contract run_cli
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile_gp, abi.farg0, abi.farg1, flags
     stack_net 0
 end
 region text
