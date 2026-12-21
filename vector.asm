@@ -6,10 +6,10 @@
 // Conforms to docs/spec/13-vex-vector-format.md.
 // Regions: rodata, text
 
-import "std/gfx/blit.asm" as blit
+import "std/draw2d/blit.asm" as blit
 import "std/compress/deflate.asm" as deflate
-import "user/lib/gfx/math.asm" as math
-import "user/lib/gfx/color.asm" as color
+import "std/math/fixed.asm" as math
+import "std/draw2d/color.asm" as color
 import "user/vex/vector_rast.asm" as rast
 import "user/vex/vector_parse.asm" as parse
 

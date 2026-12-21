@@ -3,10 +3,10 @@
 // Pure dual-arch (`sysv_x64` + `aapcs64`), 100% PIC, pure integer (`--no-simd`), 0 bytes emitted on import.
 // Regions: rodata, text
 
-import "std/gfx/blit.asm" as blit
-import "user/lib/gfx/math.asm" as math
-import "user/lib/gfx/color.asm" as color
-import "user/lib/gfx/blur_shadow.asm" as effects
+import "std/draw2d/blit.asm" as blit
+import "std/math/fixed.asm" as math
+import "std/draw2d/color.asm" as color
+import "std/draw2d/blur.asm" as effects
 
 // ============================================================================
 // Public Constants & Error Codes
@@ -424,7 +424,7 @@ end
 contract mat_invert
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_max 160
     stack_net 0
 end
@@ -432,7 +432,7 @@ end
 contract compute_dev_ctm
     inputs    abi.arg0
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_max 224
     stack_net 0
 end
@@ -448,7 +448,7 @@ end
 contract blend_pixel_mode
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_max 256
     stack_net 0
 end
@@ -464,7 +464,7 @@ end
 contract eval_gradient
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_max 256
     stack_net 0
 end
@@ -472,7 +472,7 @@ end
 contract shape_begin
     inputs    abi.arg0
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_max 256
     stack_net 0
 end
@@ -520,7 +520,7 @@ end
 contract flatten_arc
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_max 512
     stack_net 0
 end
@@ -528,7 +528,7 @@ end
 contract build_rect
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_max 384
     stack_net 0
 end
@@ -536,7 +536,7 @@ end
 contract build_roundrect
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_max 640
     stack_net 0
 end
@@ -544,7 +544,7 @@ end
 contract build_ellipse
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_max 384
     stack_net 0
 end
@@ -568,7 +568,7 @@ end
 contract _emit_round_fan
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_max 1600
     stack_net 0
 end
@@ -576,7 +576,7 @@ end
 contract _stroke_contour_edges
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_max 2048
     stack_net 0
 end
@@ -584,7 +584,7 @@ end
 contract _dash_and_stroke_contour
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_max 2400
     stack_net 0
 end
@@ -608,7 +608,7 @@ end
 contract _composite_mask_paint
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   none
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_max 512
     stack_net 0
 end
@@ -624,7 +624,7 @@ end
 contract _contours_to_stroke_edges
     inputs    abi.arg0
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_max 2560
     stack_net 0
 end
@@ -648,7 +648,7 @@ end
 contract draw_image_rect
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_max 512
     stack_net 0
 end
@@ -6818,7 +6818,7 @@ paint_shape:
                     a2 = mem64[stack + frame.tmp_h]
                     a3 := a1
                     a4 = mem64[stack + frame.sh_rad]
-                    invoke effects.blur_box_separable
+                    invoke effects.box_separable
                 end
 
                 // Composite translated blurred shadow onto ctx.cur_pixels tinted by shadow_color
@@ -7089,7 +7089,7 @@ paint_shape:
                 a2 = mem64[stack + frame.tmp_h]
                 a3 := a1
                 a4 = mem64[stack + frame.blur_rad]
-                invoke effects.blur_box_separable
+                invoke effects.box_separable
 
                 // Composite blurred pixels back onto ctx.cur_pixels
                 t0 = 0

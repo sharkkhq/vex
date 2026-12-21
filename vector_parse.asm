@@ -5,9 +5,10 @@
 // Regions: rodata, text
 
 import "std/enc/codec.asm" as codec
-import "std/gfx/png.asm" as png
-import "user/lib/gfx/math.asm" as math
-import "user/lib/gfx/color.asm" as color
+import "std/image/types.asm" as imgt
+import "std/image/png.asm" as png
+import "std/math/fixed.asm" as math
+import "std/draw2d/color.asm" as color
 import "user/vex/vector_rast.asm" as rast
 
 // ============================================================================
@@ -189,7 +190,7 @@ end
 contract parse_path_block
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_max 1600
     stack_net 0
 end
@@ -213,7 +214,7 @@ end
 contract _composite_temp_surface
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   none
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_max 512
     stack_net 0
 end
@@ -2796,7 +2797,7 @@ parse_raster_block:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
 
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(bls: u8[32], tok: u8[16], tok2: u8[16], pinfo: u8[16], pscr: u8[16], nm_p: u64, nm_l: u64, mark: u64, b64_buf: u64, b64_len: u64, png_buf: u64, png_len: u64, rgba_buf: u64, rgba_cap: u64, def_idx: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(bls: u8[32], tok: u8[16], tok2: u8[16], pinfo: u8[64], pdesc: u8[80], nm_p: u64, nm_l: u64, mark: u64, b64_buf: u64, b64_len: u64, png_buf: u64, png_len: u64, rgba_buf: u64, rgba_cap: u64, def_idx: u64), align 16
             let ctx @ abi.s0, ls @ abi.s1, is_val @ abi.s2, w_v @ abi.s3, h_v @ abi.s4, tmp_p @ abi.s5
             ctx := ctx_in
             ls := ls_in
@@ -3096,7 +3097,7 @@ parse_raster_block:
                 r0 = 0
                 goto .done
             end
-            movi @t0, png.PNG_MAX_DIM
+            movi @t0, 16384
             if w_v >u t0 then
                 a0 := ctx
                 a1 = rast.ERR_LIMIT
@@ -3142,21 +3143,33 @@ parse_raster_block:
             end
             mem64[stack + frame.rgba_buf] = r0
 
-            // Use remaining arena space [arena_pos .. arena_end) as transient PngScratch
+            // Use remaining arena space [arena_pos .. arena_end) as transient PNG scratch
             t0 = mem64[ctx + rast.RenderCtx.arena_pos]
             t1 = mem64[ctx + rast.RenderCtx.arena_end]
             t1 -= t0
-            mem64[stack + frame.pscr + png.PngScratch.buf] = t0
-            mem64[stack + frame.pscr + png.PngScratch.cap] = t1
-
             a0 = mem64[stack + frame.png_buf]
-            a1 = mem64[stack + frame.png_len]
-            a2 = mem64[stack + frame.rgba_buf]
-            a3 = mem64[stack + frame.rgba_cap]
-            addr_stack @a4, frame.pinfo
-            addr_stack @a5, frame.pscr
+            mem64[stack + frame.pdesc + imgt.DecodeDesc.src] = a0
+            a0 = mem64[stack + frame.png_len]
+            mem64[stack + frame.pdesc + imgt.DecodeDesc.src_len] = a0
+            a0 = mem64[stack + frame.rgba_buf]
+            mem64[stack + frame.pdesc + imgt.DecodeDesc.dst] = a0
+            a0 = mem64[stack + frame.rgba_cap]
+            mem64[stack + frame.pdesc + imgt.DecodeDesc.dst_capacity] = a0
+            mem64[stack + frame.pdesc + imgt.DecodeDesc.scratch_ptr] = t0
+            mem64[stack + frame.pdesc + imgt.DecodeDesc.scratch_len] = t1
+            addr_stack @a0, frame.pinfo
+            mem64[stack + frame.pdesc + imgt.DecodeDesc.info_out] = a0
+            t0 = 0
+            mem64[stack + frame.pdesc + imgt.DecodeDesc.frame_out] = t0
+            mem32[stack + frame.pdesc + imgt.DecodeDesc.frame_index] = t0:32
+            t1 = imgt.FMT_RGBA8
+            mem32[stack + frame.pdesc + imgt.DecodeDesc.desired_format] = t1:32
+            mem32[stack + frame.pdesc + imgt.DecodeDesc.mip_level] = t0:32
+            mem32[stack + frame.pdesc + imgt.DecodeDesc.flags] = t0:32
+
+            addr_stack @a0, frame.pdesc
             invoke png.decode
-            if r0 == 0 then
+            if r0:32 ~= imgt.OK then
                 a0 := ctx
                 a1 = rast.ERR_SYNTAX
                 invoke rast.set_error
@@ -3171,9 +3184,9 @@ parse_raster_block:
             t0 += t1
             a0 = mem64[stack + frame.rgba_buf]
             mem64[t0 + rast.DefEntry.data_off] = a0
-            a1:32 = mem32[stack + frame.pinfo + png.PngInfo.height]
+            a1:32 = mem32[stack + frame.pinfo + imgt.ImageInfo.height]
             a1 <<= 32
-            a2:32 = mem32[stack + frame.pinfo + png.PngInfo.width]
+            a2:32 = mem32[stack + frame.pinfo + imgt.ImageInfo.width]
             a1 |= a2
             mem64[t0 + rast.DefEntry.data_len] = a1
             r0 = 1
@@ -7311,7 +7324,7 @@ resolve_frame_timing:
         let r0 @ abi.ret0
         let t0 @ abi.t0, t1 @ abi.t1
 
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(period: u64), align 16
             let del @ abi.s0, info @ abi.s1, tm @ abi.s2, out @ abi.s3, n_fr @ abi.s4, tot_d @ abi.s5
             del := del_in
             info := info_in
@@ -7374,10 +7387,11 @@ resolve_frame_timing:
                         a1 += r0
                         t0 += 1
                     end
-                    // Save period in t0 (preserved across divide_unsigned_64 on BOTH sysv_x64 & aapcs64!)
-                    t0 := a1
+                    // Save period across divide_unsigned_64 in stack frame
+                    mem64[stack + frame.period] = a1
                     a0 := tm
                     invoke math.divide_unsigned_64
+                    t0 = mem64[stack + frame.period]
                     r0 *= t0
                     a2 := tm
                     a2 -= r0
